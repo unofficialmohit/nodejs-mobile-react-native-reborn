@@ -22,7 +22,7 @@ node_modules/
 .pnp.*
 
 # Build output
-lib/
+/lib/
 *.tgz
 *.tsbuildinfo
 coverage/

@@ -57,3 +57,18 @@ of the [GitHub release](https://github.com/digidem/nodejs-mobile/releases). Then
 
 The `lite` flavor for Android is built with other V8 settings, which `configureHeaders` in `scripts/fetch-libnode.js` adds
 to the headers. Compare them with the documentation of the release.
+
+## Releasing
+
+1. Describe the changes in `CHANGELOG.md` and commit them.
+2. Raise the version. This creates a commit and a tag:
+
+   ```sh
+   npm version patch # or minor, major
+   git push --follow-tags
+   ```
+
+3. Create a release for the new tag on GitHub.
+
+The `Publish` workflow then runs the checks and publishes the package to npm, including the current `README.md`. Releases
+that are marked as a pre-release are published with the tag `next`.

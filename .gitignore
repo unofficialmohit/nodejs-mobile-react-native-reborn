@@ -1,0 +1,56 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Local-only working notes
+PLAN.md
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# Dependencies
+node_modules/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
+
+# Build output
+lib/
+*.tgz
+*.tsbuildinfo
+coverage/
+.turbo/
+
+# Android
+.gradle/
+.cxx/
+android/build/
+local.properties
+*.keystore
+!debug.keystore
+
+# iOS
+Pods/
+vendor/bundle/
+.bundle/
+DerivedData/
+xcuserdata/
+*.xccheckout
+*.xcuserstate
+.xcode.env.local
+
+# Downloaded Node.js binaries
+ios/libnode/
+android/libnode/
+
+# Logs / env
+*.log
+.env
+.env.*

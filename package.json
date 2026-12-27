@@ -1,0 +1,175 @@
+{
+  "name": "nodejs-mobile-react-native-reborn",
+  "version": "0.1.0",
+  "description": "Run a real Node.js 24 runtime inside React Native apps on Android and iOS. New Architecture TurboModule.",
+  "main": "./lib/module/index.js",
+  "types": "./lib/typescript/src/index.d.ts",
+  "exports": {
+    ".": {
+      "nodejs-mobile-react-native-reborn-source": "./src/index.ts",
+      "types": "./lib/typescript/src/index.d.ts",
+      "default": "./lib/module/index.js"
+    },
+    "./rn-bridge": {
+      "types": "./rn-bridge/index.d.ts",
+      "default": "./rn-bridge/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": "./scripts/cli.js",
+  "files": [
+    "src",
+    "lib",
+    "android",
+    "ios",
+    "cpp",
+    "rn-bridge",
+    "scripts",
+    "template",
+    "docs",
+    "node-release.json",
+    "*.podspec",
+    "Package.swift",
+    "react-native.config.js",
+    "!ios/build",
+    "!ios/libnode",
+    "!android/build",
+    "!android/libnode",
+    "!android/.cxx",
+    "!android/gradle",
+    "!android/gradlew",
+    "!android/gradlew.bat",
+    "!android/local.properties",
+    "!**/__tests__",
+    "!**/__fixtures__",
+    "!**/__mocks__",
+    "!**/.*"
+  ],
+  "scripts": {
+    "example": "yarn workspace nodejs-mobile-react-native-reborn-example",
+    "clean": "del-cli android/build android/.cxx example/android/build example/android/app/build example/ios/build lib",
+    "prepare": "bob build",
+    "typecheck": "tsc",
+    "lint": "eslint \"**/*.{js,mjs,ts,tsx}\"",
+    "test": "jest"
+  },
+  "keywords": [
+    "react-native",
+    "nodejs",
+    "node.js",
+    "nodejs-mobile",
+    "turbo-module",
+    "new-architecture",
+    "ios",
+    "android"
+  ],
+  "author": "nodejs-mobile-react-native-reborn contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn.git"
+  },
+  "bugs": {
+    "url": "https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn/issues"
+  },
+  "homepage": "https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn#readme",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "node": ">=20.19.4"
+  },
+  "dependencies": {
+    "node-gyp": "^11.5.0"
+  },
+  "devDependencies": {
+    "@eslint/compat": "^2.1.1",
+    "@eslint/eslintrc": "^3.3.7",
+    "@eslint/js": "^9.39.5",
+    "@react-native/babel-preset": "0.89.1",
+    "@react-native/eslint-config": "0.89.1",
+    "@react-native/jest-preset": "0.89.1",
+    "@types/jest": "^29.5.13",
+    "@types/react": "^19.2.0",
+    "del-cli": "^8.0.1",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-ft-flow": "^3.0.11",
+    "eslint-plugin-prettier": "^5.5.7",
+    "jest": "^29.7.0",
+    "prettier": "^3.9.10",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-builder-bob": "^0.44.2",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": ">=0.76.0"
+  },
+  "workspaces": [
+    "example"
+  ],
+  "packageManager": "yarn@4.18.1",
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "lib",
+    "targets": [
+      [
+        "module",
+        {
+          "esm": true
+        }
+      ],
+      [
+        "typescript",
+        {
+          "project": "tsconfig.build.json"
+        }
+      ]
+    ]
+  },
+  "codegenConfig": {
+    "name": "RNNodejsMobileSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "com.nodejsmobilereborn"
+    },
+    "ios": {
+      "modulesProvider": {
+        "NodejsMobile": "RNNodejsMobile"
+      }
+    }
+  },
+  "swiftpmConfig": {
+    "autolinkingPlugin": "./scripts/spm-plugin.js"
+  },
+  "prettier": {
+    "quoteProps": "consistent",
+    "singleQuote": true,
+    "tabWidth": 2,
+    "trailingComma": "es5",
+    "useTabs": false
+  },
+  "jest": {
+    "projects": [
+      {
+        "displayName": "react-native",
+        "preset": "@react-native/jest-preset",
+        "testMatch": [
+          "<rootDir>/src/**/__tests__/**/*.test.ts"
+        ]
+      },
+      {
+        "displayName": "node",
+        "testEnvironment": "node",
+        "transform": {},
+        "testMatch": [
+          "<rootDir>/scripts/__tests__/**/*.test.js",
+          "<rootDir>/rn-bridge/__tests__/**/*.test.js"
+        ]
+      }
+    ]
+  }
+}

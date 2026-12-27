@@ -1,0 +1,9 @@
+{
+  "name": "rn-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Connects a Node.js project to the React Native app it runs in",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "MIT"
+}

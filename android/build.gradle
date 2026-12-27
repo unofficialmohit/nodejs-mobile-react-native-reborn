@@ -1,0 +1,194 @@
+import groovy.json.JsonSlurper
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+def packageDir = projectDir.parentFile
+def appDir = rootProject.projectDir.parentFile
+def appPackageJson = new File(appDir, "package.json")
+def appConfig = appPackageJson.exists() ? (new JsonSlurper().parse(appPackageJson)["nodejs-mobile"] ?: [:]) : [:]
+def nodeProjectDir =
+  appDir.toPath().resolve(appConfig.projectDir ?: "nodejs-assets/nodejs-project").toFile()
+
+def getExtOrDefault = { name, defaultValue ->
+  rootProject.ext.has(name) ? rootProject.ext.get(name) : defaultValue
+}
+
+// Node.js is not available for 32-bit x86, so that ABI is left out.
+def supportedAbis = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+def requestedAbis = (findProperty("reactNativeArchitectures") ?: supportedAbis.join(","))
+  .split(",").collect { it.trim() }
+def abis = supportedAbis.findAll { requestedAbis.contains(it) }
+if (abis.isEmpty()) {
+  throw new GradleException(
+    "nodejs-mobile-react-native-reborn supports ${supportedAbis.join(", ")}, " +
+    "but reactNativeArchitectures is set to ${requestedAbis.join(", ")}.")
+}
+
+apply plugin: "com.android.library"
+if (project.extensions.findByName("kotlin") == null) {
+  apply plugin: "org.jetbrains.kotlin.android"
+}
+apply plugin: "com.facebook.react"
+
+android {
+  namespace "com.nodejsmobilereborn"
+  compileSdkVersion getExtOrDefault("compileSdkVersion", 35)
+  if (rootProject.ext.has("ndkVersion")) {
+    ndkVersion rootProject.ext.ndkVersion
+  }
+
+  defaultConfig {
+    minSdkVersion getExtOrDefault("minSdkVersion", 24)
+    consumerProguardFiles "consumer-rules.pro"
+    ndk {
+      abiFilters(*abis)
+    }
+    externalNativeBuild {
+      cmake {
+        arguments "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+        abiFilters(*abis)
+      }
+    }
+  }
+
+  externalNativeBuild {
+    cmake {
+      path "CMakeLists.txt"
+    }
+  }
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+}
+
+/** Runs one of the Node.js scripts of this package. */
+abstract class NodeScriptTask extends DefaultTask {
+  @Inject
+  abstract ExecOperations getExecOperations()
+
+  @Input
+  abstract Property<String> getNodeBinary()
+
+  @Internal
+  abstract DirectoryProperty getPackageDirectory()
+
+  protected void runScript(String script, List<String> arguments) {
+    def file = packageDirectory.file("scripts/${script}").get().asFile.path
+    execOperations.exec { spec -> spec.commandLine([nodeBinary.get(), file] + arguments) }
+  }
+}
+
+/** Downloads the Node.js library unless it is already there. */
+abstract class FetchLibnodeTask extends NodeScriptTask {
+  @Input
+  abstract Property<String> getAppDirectory()
+
+  @TaskAction
+  void run() {
+    runScript("fetch-libnode.js", ["android", "--app-dir", appDirectory.get()])
+  }
+}
+
+/** Packages the Node.js project of the app and its native addons. */
+abstract class PackageNodeProjectTask extends NodeScriptTask {
+  @InputFiles
+  @PathSensitive(PathSensitivity.RELATIVE)
+  abstract ConfigurableFileCollection getProjectFiles()
+
+  @InputFiles
+  @PathSensitive(PathSensitivity.RELATIVE)
+  abstract ConfigurableFileCollection getScriptFiles()
+
+  @Input
+  abstract Property<String> getAppDirectory()
+
+  /** The settings in package.json, so that changes to them have an effect. */
+  @Input
+  abstract Property<String> getSettings()
+
+  @Input
+  abstract ListProperty<String> getAbis()
+
+  @Input
+  abstract Property<Integer> getMinSdk()
+
+  @Internal
+  abstract DirectoryProperty getNdkDirectory()
+
+  @Internal
+  abstract DirectoryProperty getAddonCacheDirectory()
+
+  @OutputDirectory
+  abstract DirectoryProperty getAssetsDirectory()
+
+  @OutputDirectory
+  abstract DirectoryProperty getJniLibsDirectory()
+
+  @TaskAction
+  void run() {
+    def arguments = [
+      "android",
+      "--app-dir", appDirectory.get(),
+      "--assets-dir", assetsDirectory.get().asFile.path,
+      "--jni-libs-dir", jniLibsDirectory.get().asFile.path,
+      "--cache-dir", addonCacheDirectory.get().asFile.path,
+      "--abis", abis.get().join(","),
+      "--min-sdk", minSdk.get().toString(),
+    ]
+    if (ndkDirectory.isPresent()) {
+      arguments += ["--ndk-dir", ndkDirectory.get().asFile.path]
+    }
+    runScript("package-project.js", arguments)
+  }
+}
+
+def nodeExecutable = System.getenv("NODE_BINARY") ?: "node"
+
+def fetchLibnode = tasks.register("fetchLibnode", FetchLibnodeTask) {
+  nodeBinary.set(nodeExecutable)
+  packageDirectory.set(packageDir)
+  appDirectory.set(appDir.path)
+}
+
+tasks.named("preBuild").configure { dependsOn(fetchLibnode) }
+tasks.configureEach { task ->
+  if (task.name.startsWith("configureCMake") || task.name.startsWith("buildCMake")) {
+    task.dependsOn(fetchLibnode)
+  }
+}
+
+androidComponents {
+  def findNdk = providers.provider {
+    try {
+      return sdkComponents.ndkDirectory.get()
+    } catch (IllegalStateException ignored) {
+      // Version 8.6 of the Android Gradle plugin only knows it if the app sets `ndkPath`.
+      return sdkComponents.sdkDirectory.get().dir("ndk/${android.ndkVersion}")
+    }
+  }
+
+  onVariants(selector().all()) { variant ->
+    def packageProject =
+      tasks.register("package${variant.name.capitalize()}NodeProject", PackageNodeProjectTask) {
+        dependsOn(fetchLibnode)
+        // Gradle installs a missing NDK when it configures CMake.
+        mustRunAfter(tasks.matching { other -> other.name.startsWith("configureCMake") })
+        nodeBinary.set(nodeExecutable)
+        packageDirectory.set(packageDir)
+        appDirectory.set(appDir.path)
+        settings.set(appConfig.toString())
+        projectFiles.from(fileTree(nodeProjectDir))
+        scriptFiles.from(
+          fileTree(new File(packageDir, "scripts")),
+          fileTree(new File(packageDir, "rn-bridge")),
+          new File(packageDir, "node-release.json"))
+        it.abis.set(abis)
+        minSdk.set(variant.minSdk.apiLevel)
+        ndkDirectory.set(findNdk)
+        addonCacheDirectory.set(layout.buildDirectory.dir("nodejs-mobile-addons"))
+      }
+    variant.sources.assets?.addGeneratedSourceDirectory(packageProject) { it.assetsDirectory }
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(packageProject) { it.jniLibsDirectory }
+  }
+}

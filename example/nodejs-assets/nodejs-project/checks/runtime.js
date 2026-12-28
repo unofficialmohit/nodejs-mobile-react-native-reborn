@@ -68,6 +68,11 @@ module.exports = {
   'ES modules': async () => {
     assert.equal((await import('../esm.mjs')).usesSameBridge, true);
   },
+  'bridge from the package name': () => {
+    const bridge = require('nodejs-mobile-react-native-reborn/rn-bridge');
+    assert.equal(bridge, require('rn-bridge'));
+    assert.equal(bridge.app.datadir(), app.datadir());
+  },
   'worker threads': async () => {
     const worker = new Worker(path.join(root, 'worker.js'), {
       workerData: 'hello',

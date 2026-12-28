@@ -70,7 +70,7 @@ The Node.js side is a regular Node.js project in `nodejs-assets/nodejs-project`:
 
 ```js
 // nodejs-assets/nodejs-project/main.js
-const { channel } = require('rn-bridge');
+const { channel } = require('nodejs-mobile-react-native-reborn/rn-bridge');
 
 channel.on('message', (message) => {
   channel.send(`Node.js ${process.version} received: ${message}`);
@@ -128,7 +128,7 @@ cannot be started again after it has ended.
 
 | Option                   | Type                     | Description                                                        |
 | ------------------------ | ------------------------ | ------------------------------------------------------------------ |
-| `args`                   | `string[]`               | Arguments for the script, see `process.argv.slice(2)`              |
+| `args`                   | `string[]`               | Arguments for the script, available in `process.argv`              |
 | `env`                    | `Record<string, string>` | Environment variables that are set before Node.js starts           |
 | `redirectOutputToLogcat` | `boolean`                | Android only. Shows the output of Node.js in logcat, on by default |
 
@@ -139,7 +139,8 @@ is split at spaces. Use `args` for arguments that contain spaces.
 
 ### `nodejs.startWithScript(source, options?)`
 
-Starts Node.js with source code instead of a file.
+Starts Node.js with source code instead of a file. Because there is no file name in `process.argv`, the arguments start
+at `process.argv[1]`. With `start` and `startWithArgs` they start at `process.argv[2]`.
 
 ### `nodejs.isRunning()`
 
@@ -164,16 +165,47 @@ The app keeps running. Returns a subscription with a `remove()` method.
 
 Arguments can be anything that JSON supports, plus `BigInt`. As in JSON, a `Date` arrives as a string and functions are
 left out. Convert binary data to a string first, for example with Base64. Messages sent before Node.js is ready are
-delivered once the project has loaded `rn-bridge`.
+delivered once the project has loaded the bridge.
 
 ## Node.js API
 
+`app` and `channel` are part of this package. Import them in your Node.js project, with `require` or `import`:
+
 ```js
-const { app, channel } = require('rn-bridge');
+// CommonJS
+const { app, channel } = require('nodejs-mobile-react-native-reborn/rn-bridge');
 ```
 
-`import { app, channel } from 'rn-bridge'` works in ES modules. You do not need to install `rn-bridge`, it is added to
-your project during the build.
+```js
+// ES modules
+import { app, channel } from 'nodejs-mobile-react-native-reborn/rn-bridge';
+```
+
+Node.js uses CommonJS for `.js` files, unless the `package.json` of the Node.js project contains `"type": "module"`.
+
+If the name `app` is already taken, for example by an Express app, choose another one:
+
+```js
+// CommonJS
+const {
+  app: phone,
+  channel,
+} = require('nodejs-mobile-react-native-reborn/rn-bridge');
+```
+
+```js
+// ES modules
+import {
+  app as phone,
+  channel,
+} from 'nodejs-mobile-react-native-reborn/rn-bridge';
+```
+
+There is nothing else to install, and you do not add anything to the `package.json` of the Node.js project. The bridge
+becomes part of the project when the app is built. TypeScript finds the types in the `node_modules` of your app, and also
+needs `@types/node`.
+
+The short name `rn-bridge` works as well and gives you the same `app` and `channel`: `require('rn-bridge')`.
 
 ### `channel`
 
@@ -193,8 +225,9 @@ project directory, because it is replaced when the app is updated.
 
 ### `app.on('pause', listener)` and `app.on('resume', listener)`
 
-Report that the app leaves or enters the foreground. A `pause` listener receives a lock. iOS suspends the app after
-every listener has called `release()`, or when the time that iOS allows for this is over:
+Report that the app leaves or enters the foreground. A `pause` listener receives a lock. On iOS, the app stays active
+until every listener has called `release()`, or until the time that iOS allows for this is over. On Android, `release()`
+has no effect:
 
 ```js
 app.on('pause', (lock) => {
@@ -211,18 +244,20 @@ Install them like any other package. During the build, every native addon is eit
 package contains for Android or iOS, or compiled from source. Compiled addons are cached, so only the first build takes
 longer.
 
-Compiling works on macOS and Linux and needs:
+Compiling for Android works on macOS and Linux, compiling for iOS needs a Mac. Windows can only use prebuilt files. You
+need:
 
 - Python 3 and `make`
 - Android: the NDK, which React Native already uses
 - iOS: Xcode
 
-If a package fails to compile although your project works without it, add it to `skipAddons` (see below). Desktop
-binaries in your `node_modules` are never added to the app.
+If a package fails to compile although your project works without it, add it to `skipAddons` (see below). Addons (`.node`
+files) that were built for your computer are never added to the app.
 
-Prebuilt files are found at `prebuilds/<platform>-<arch>/<name>.node` inside a package. The platform is `android` or
-`ios`, the architecture is `arm64`, `arm` or `x64`. Prebuilt files for iOS simulators belong in
-`prebuilds/ios-arm64-simulator`. The files should use [Node-API](https://nodejs.org/docs/latest-v24.x/api/n-api.html).
+Every `.node` file that was built for Android or iOS is found, wherever it is in your `node_modules`. If you publish
+prebuilt files yourself, put them in `prebuilds/<platform>-<arch>/<name>.node`. The platform is `android` or `ios`, the
+architecture is `arm64`, `arm` or `x64`. Files for iOS simulators belong in `prebuilds/ios-arm64-simulator`. The files
+should use [Node-API](https://nodejs.org/docs/latest-v24.x/api/n-api.html).
 Those that use V8 directly are not compatible with the `lite` flavor on Android, so such packages are compiled instead.
 
 ## Configuration
@@ -266,7 +301,8 @@ On Android, publish an App Bundle, so that every user only gets the architecture
 ## Limitations
 
 - Node.js cannot be restarted without restarting the app process.
-- `child_process` cannot run other programs, because Android and iOS do not allow it. Use worker threads instead.
+- `child_process` cannot start Node.js again or run programs that packages bring along. iOS does not allow apps to start
+  other programs, and Android does not allow it for files in the storage of the app. Use worker threads instead.
 - iOS does not allow apps to create machine code, so JavaScript is only interpreted there. CPU-intensive code is slower
   than on Android, and WebAssembly runs through a much slower JavaScript implementation.
 - The Node.js project cannot use React Native packages, and the React Native side cannot use built-in Node.js modules.

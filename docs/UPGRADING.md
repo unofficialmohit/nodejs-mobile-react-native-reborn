@@ -34,7 +34,8 @@ Your project stays in `nodejs-assets/nodejs-project`. If your app only has the `
 +import nodejs from 'nodejs-mobile-react-native-reborn';
 ```
 
-The Node.js side still uses `require('rn-bridge')`. Nothing changes there.
+On the Node.js side, `require('rn-bridge')` still works, so nothing has to change there. The same `app` and `channel` are
+also available from `nodejs-mobile-react-native-reborn/rn-bridge`.
 
 ### 3. Remove workarounds
 

@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "exports": {
+    "./rn-bridge": "./rn-bridge.js",
+    "./package.json": "./package.json"
+  }
+}

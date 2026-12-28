@@ -23,6 +23,8 @@ const { create } = require('./lib/zip');
 
 const PACKAGE_DIR = path.join(__dirname, '..');
 const BRIDGE_DIR = path.join(PACKAGE_DIR, 'rn-bridge');
+// Makes the bridge available as `nodejs-mobile-react-native-reborn/rn-bridge` too.
+const NODE_PACKAGE_DIR = path.join(__dirname, 'node-package');
 const ADDON_MANIFEST = 'nodejs-mobile-addons.json';
 
 function warnMissingProject(projectDir) {
@@ -39,6 +41,9 @@ function listProjectFiles(projectDir) {
     if (!file.startsWith('__tests__/')) {
       files.set(`node_modules/rn-bridge/${file}`, source);
     }
+  }
+  for (const [file, source] of listFiles(NODE_PACKAGE_DIR)) {
+    files.set(`node_modules/nodejs-mobile-react-native-reborn/${file}`, source);
   }
   return files;
 }
@@ -279,4 +284,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { packageForAndroid, packageForIos };
+module.exports = { listProjectFiles, packageForAndroid, packageForIos };

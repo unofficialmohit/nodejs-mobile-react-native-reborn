@@ -43,19 +43,15 @@ jobs:
       - run: ./gradlew :app:assembleRelease --no-daemon --console=plain
         working-directory: example/android
 
+  # Both package managers share one job, because GitHub often has only one Mac available.
   ios:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: CocoaPods
-            install: pod install
-            project: -workspace NodejsMobileReactNativeRebornExample.xcworkspace
-          - name: Swift Package Manager
-            install: npx react-native spm add --deintegrate --yes
-            project: -project NodejsMobileReactNativeRebornExample.xcodeproj
-    name: ios (${{ matrix.name }})
+    env:
+      BUILD_SETTINGS: >-
+        -scheme NodejsMobileReactNativeRebornExample
+        -configuration Release
+        -sdk iphonesimulator
+        CODE_SIGNING_ALLOWED=NO
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -63,15 +59,20 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: yarn install --immutable
-      - run: ${{ matrix.install }}
+        id: install
+      - name: Build with CocoaPods
+        run: |
+          pod install
+          xcodebuild build $BUILD_SETTINGS \
+            -workspace NodejsMobileReactNativeRebornExample.xcworkspace \
+            -destination 'generic/platform=iOS Simulator'
         working-directory: example/ios
-      - run: >
-          xcodebuild
-          ${{ matrix.project }}
-          -scheme NodejsMobileReactNativeRebornExample
-          -configuration Release
-          -sdk iphonesimulator
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
-          build
+      - name: Build with Swift Package Manager
+        # Also runs if the build with CocoaPods has failed.
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          npx react-native spm add --deintegrate --yes
+          xcodebuild build $BUILD_SETTINGS \
+            -project NodejsMobileReactNativeRebornExample.xcodeproj \
+            -destination 'generic/platform=iOS Simulator'
         working-directory: example/ios

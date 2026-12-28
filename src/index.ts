@@ -10,7 +10,10 @@ export interface StartupOptions {
    * @default true
    */
   redirectOutputToLogcat?: boolean;
-  /** Arguments for the script, available from `process.argv.slice(2)`. */
+  /**
+   * Arguments for the script. They start at `process.argv[2]`, or at
+   * `process.argv[1]` with `startWithScript`, because there is no file name.
+   */
   args?: readonly string[];
   /** Environment variables, set before Node.js starts. */
   env?: Readonly<Record<string, string>>;

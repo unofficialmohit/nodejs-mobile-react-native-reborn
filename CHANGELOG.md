@@ -2,10 +2,10 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.2
 
 - In the Node.js project, `app` and `channel` can also be imported from `nodejs-mobile-react-native-reborn/rn-bridge`
-- Corrections in the README
+- Corrections in the README and in the description of the `args` option
 
 ## 0.1.1
 

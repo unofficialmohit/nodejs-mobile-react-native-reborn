@@ -3,7 +3,7 @@ name: Retry CI
 # jobs again. Jobs that ran and failed are left alone.
 on:
   workflow_run:
-    workflows: [CI, Update Node.js]
+    workflows: [CI, Update Node.js, Update React Native]
     types: [completed]
 
 permissions:

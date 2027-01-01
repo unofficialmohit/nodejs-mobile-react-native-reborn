@@ -1,0 +1,31 @@
+# Tests this package with every new release of React Native. update.yml has the steps.
+name: Update React Native
+on:
+  schedule:
+    - cron: '53 * * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of React Native, such as 0.89.2. Empty means the newest.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# One update at a time. Each of them changes main and the version of this package.
+concurrency:
+  group: update
+
+jobs:
+  update:
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      issues: write
+    uses: ./.github/workflows/update.yml
+    with:
+      tool: update-react-native
+      name: React Native
+      version: ${{ inputs.version }}

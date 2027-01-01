@@ -1,0 +1,31 @@
+# Follows nodejs-mobile-reborn, the library with Node.js. update.yml has the steps.
+name: Update Node.js
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of nodejs-mobile-reborn, such as 1.0.2. Empty means the newest.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# One update at a time. Each of them changes main and the version of this package.
+concurrency:
+  group: update
+
+jobs:
+  update:
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      issues: write
+    uses: ./.github/workflows/update.yml
+    with:
+      tool: update-node
+      name: nodejs-mobile-reborn
+      version: ${{ inputs.version }}

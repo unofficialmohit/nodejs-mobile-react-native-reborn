@@ -1,25 +1,30 @@
-# Follows nodejs-mobile-reborn, the library with Node.js.
+# Updates something that this package is built with. update-node.yml and
+# update-react-native.yml start this every hour.
 #
-# Every hour this looks for a new release of it. If there is one, it changes this package on
-# a branch, runs all checks of ci.yml with it, including the self-test in an Android emulator
-# and an iOS simulator, and publishes a new version on GitHub and npm. If anything fails,
-# main and npm stay as they are, and an issue says so.
-name: Update Node.js
+# If there is a new release, this changes the package on a branch, runs all checks of ci.yml
+# with it, including the self-test in an Android emulator and an iOS simulator, and publishes a
+# new version on GitHub and npm. If anything fails, main and npm stay as they are, and an issue
+# says so.
+name: Update
 on:
-  schedule:
-    - cron: '23 * * * *'
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      library:
-        description: Version of nodejs-mobile-reborn, such as 1.0.2. Empty means the newest.
+      tool:
+        description: Name of the script in tools that does the update.
+        type: string
+        required: true
+      name:
+        description: What is updated, for people.
+        type: string
+        required: true
+      version:
+        description: Version to update to. Empty means the newest.
+        type: string
         required: false
         default: ''
 
 permissions:
   contents: read
-
-concurrency:
-  group: update-node
 
 # Unlike the default, this also stops when a command in front of a pipe fails.
 defaults:
@@ -34,12 +39,12 @@ jobs:
       issues: read
     outputs:
       update: ${{ steps.plan.outputs.update }}
-      library: ${{ steps.plan.outputs.library }}
+      release: ${{ steps.plan.outputs.release }}
       version: ${{ steps.change.outputs.version }}
       sha: ${{ steps.change.outputs.sha }}
     env:
       GH_TOKEN: ${{ github.token }}
-      REQUESTED: ${{ inputs.library }}
+      TOOL: tools/${{ inputs.tool }}.js
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,14 +54,17 @@ jobs:
           node-version-file: .nvmrc
       - name: Look for a new release
         id: plan
+        env:
+          NAME: ${{ inputs.name }}
+          REQUESTED: ${{ inputs.version }}
         run: |
-          node tools/update-node.js --check "$REQUESTED" | tee plan.txt
-          library=$(sed -n 's/^library=//p' plan.txt)
+          node "$TOOL" --check "$REQUESTED" | tee plan.txt
+          release=$(sed -n 's/^release=//p' plan.txt)
           # What failed would fail again every hour. Closing the issue starts another attempt.
-          if [ -n "$library" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
+          if [ -n "$release" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
             open=$(gh issue list --label update-failed --state open --limit 100 --json title --jq '.[].title')
-            if grep -qxF "Update to nodejs-mobile-reborn $library failed" <<< "$open"; then
-              echo "::notice::Version $library failed before, and its issue is still open."
+            if grep -qxF "Update to $NAME $release failed" <<< "$open"; then
+              echo "::notice::$NAME $release failed before, and its issue is still open."
               echo 'update=false' > plan.txt
             fi
           fi
@@ -66,16 +74,18 @@ jobs:
         id: change
         if: steps.plan.outputs.update == 'true'
         env:
-          LIBRARY: ${{ steps.plan.outputs.library }}
+          RELEASE: ${{ steps.plan.outputs.release }}
+          BRANCH: ${{ inputs.tool }}/${{ steps.plan.outputs.release }}
         run: |
-          node tools/update-node.js "$LIBRARY" | tee result.txt
-          node=$(sed -n 's/^node=//p' result.txt)
+          corepack enable
+          node "$TOOL" "$RELEASE" | tee result.txt
           version=$(sed -n 's/^version=//p' result.txt)
+          message=$(sed -n 's/^message=//p' result.txt)
           rm result.txt
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit --all --message "Version $version, on Node.js $node from nodejs-mobile-reborn $LIBRARY"
-          git push --force origin "HEAD:refs/heads/update/$LIBRARY"
+          git commit --all --message "$message"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
           { echo "version=$version"; echo "sha=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
 
   test:
@@ -94,7 +104,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      LIBRARY: ${{ needs.prepare.outputs.library }}
+      BRANCH: ${{ inputs.tool }}/${{ needs.prepare.outputs.release }}
       SHA: ${{ needs.prepare.outputs.sha }}
       TAG: v${{ needs.prepare.outputs.version }}
     steps:
@@ -119,7 +129,7 @@ jobs:
         run: |
           awk '/^## /{section++; next} section == 1' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
-          git push origin --delete "update/$LIBRARY"
+          git push origin --delete "$BRANCH"
       - name: Publish to npm
         if: steps.main.outputs.updated == 'true'
         run: |
@@ -134,8 +144,8 @@ jobs:
 
   report:
     needs: [prepare, test, publish]
-    # Without a library, there was no update or no connection. The next run looks again.
-    if: always() && needs.prepare.outputs.library != '' && needs.publish.result != 'success'
+    # Without a release, there was no update or no connection. The next run looks again.
+    if: always() && needs.prepare.outputs.release != '' && needs.publish.result != 'success'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -143,7 +153,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TITLE: Update to nodejs-mobile-reborn ${{ needs.prepare.outputs.library }} failed
+      TITLE: Update to ${{ inputs.name }} ${{ needs.prepare.outputs.release }} failed
       RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Open an issue
@@ -164,7 +174,7 @@ jobs:
 
           Results: prepare ${{ needs.prepare.result }}, test ${{ needs.test.result }}, publish ${{ needs.publish.result }}.
 
-          - **prepare or test failed**: nothing was published, and main is unchanged. The update is on the branch \`update/${{ needs.prepare.outputs.library }}\`.
+          - **prepare or test failed**: nothing was published, and main is unchanged. The update is on the branch \`${{ inputs.tool }}/${{ needs.prepare.outputs.release }}\`.
           - **publish failed**: main may already have the update. CONTRIBUTING.md says how to finish the release by hand.
 
           This version is not tried again while this issue is open.

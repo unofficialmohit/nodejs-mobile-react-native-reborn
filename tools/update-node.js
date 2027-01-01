@@ -7,39 +7,25 @@
  * Usage: node tools/update-node.js [version]           default: the newest one
  *        node tools/update-node.js --check [version]   only tells what it would do
  *
- * The output has the form of GitHub's step outputs. .github/workflows/update.yml
- * runs this, tests the result and publishes it.
+ * .github/workflows/update.yml runs this, tests the result and publishes it.
  */
-const fs = require('node:fs');
-const path = require('node:path');
-const { parseArgs } = require('node:util');
+const {
+  compareVersions,
+  getJson,
+  getText,
+  read,
+  requireStableVersion,
+  runTool,
+  updateChangelog,
+  write,
+} = require('./lib/updates');
 
-const ROOT = path.join(__dirname, '..');
 const LIBRARY = 'unofficialmohit/nodejs-mobile-reborn';
 const MAVEN =
   'https://repo1.maven.org/maven2/io/github/unofficialmohit/nodejs-mobile-reborn';
 
 /** How long a release may take to get to Maven Central, in milliseconds. */
 const MAVEN_DELAY = 24 * 60 * 60_000;
-
-async function request(url, options) {
-  const response = await fetch(url, options);
-  if (!response.ok) {
-    throw new Error(`${url} responded with status ${response.status}`);
-  }
-  return response;
-}
-
-const getText = async (url) => (await request(url)).text();
-
-/** Negative if the first version is the older one. */
-function compareVersions(a, b) {
-  const [first, second] = [a, b].map((version) =>
-    version.split('.').map(Number)
-  );
-  const index = first.findIndex((number, i) => number !== second[i]);
-  return index === -1 ? 0 : first[index] - second[index];
-}
 
 /** Finds a file in the output of `sha256sum`. */
 function findChecksum(list, file) {
@@ -82,33 +68,6 @@ function describeRelease(version, node, checksums) {
   };
 }
 
-/**
- * Adds a line to the section of the next version. That section already exists if
- * there are changes that were not released yet.
- */
-function updateChangelog(changelog, current, isNewMajor, line) {
-  const [, newest] = changelog.match(/^## (\d+\.\d+\.\d+)$/m);
-  const start = changelog.indexOf(`## ${newest}\n`);
-  if (compareVersions(newest, current) > 0) {
-    const next = changelog.indexOf('\n## ', start);
-    const end = next === -1 ? changelog.length : next;
-    const section = changelog.slice(0, end).trimEnd();
-    return {
-      version: newest,
-      changelog: `${section}\n${line}\n${changelog.slice(end)}`,
-    };
-  }
-  const [major, minor, patch] = current.split('.').map(Number);
-  let version = `${major}.${minor}.${patch + 1}`;
-  if (isNewMajor) {
-    version = major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`;
-  }
-  return {
-    version,
-    changelog: `${changelog.slice(0, start)}## ${version}\n\n${line}\n\n${changelog.slice(start)}`,
-  };
-}
-
 /** Replaces the version of Node.js in a text. */
 function updateNodeVersion(text, from, to) {
   const [oldMajor, newMajor] = [from, to].map((item) => item.split('.')[0]);
@@ -134,14 +93,11 @@ function requireSameIosVersion(podspec, packageSwift) {
 async function findRelease(version) {
   const name = version ? `tags/${version}` : 'latest';
   const token = process.env.GH_TOKEN;
-  const response = await request(
+  const { tag_name: tag, published_at: date } = await getJson(
     `https://api.github.com/repos/${LIBRARY}/releases/${name}`,
     { headers: token ? { Authorization: `Bearer ${token}` } : {} }
   );
-  const { tag_name: tag, published_at: date } = await response.json();
-  if (!/^\d+\.\d+\.\d+$/.test(tag)) {
-    throw new Error(`Unexpected version: ${tag}`);
-  }
+  requireStableVersion(tag);
   return { tag, age: Date.now() - Date.parse(date) };
 }
 
@@ -158,9 +114,15 @@ async function findReasonToWait({ tag, age }, current, isRequested) {
   return undefined;
 }
 
-async function update(tag, current) {
-  const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const write = (file, text) => fs.writeFileSync(path.join(ROOT, file), text);
+async function plan(requested) {
+  const release = await findRelease(requested);
+  const { version } = JSON.parse(read('node-release.json'));
+  const reason = await findReasonToWait(release, version, Boolean(requested));
+  return { release: release.tag, reason };
+}
+
+async function update(tag) {
+  const current = JSON.parse(read('node-release.json'));
   const source = `https://raw.githubusercontent.com/${LIBRARY}/${tag}`;
 
   const podspec = await getText(`${source}/nodejs-mobile-reborn.podspec`);
@@ -195,47 +157,18 @@ async function update(tag, current) {
   for (const file of ['README.md', 'docs/UPGRADING.md']) {
     write(file, updateNodeVersion(read(file), current.node, node));
   }
-  return { node, version };
-}
-
-async function main() {
-  const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: { check: { type: 'boolean' } },
-  });
-  const [requested] = positionals.filter(Boolean);
-  const current = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'node-release.json'), 'utf8')
-  );
-  const found = await findRelease(requested);
-  const reason = await findReasonToWait(
-    found,
-    current.version,
-    Boolean(requested)
-  );
-  if (reason) {
-    console.error(reason);
-    console.log('update=false');
-    return;
-  }
-  console.log(`update=true\nlibrary=${found.tag}`);
-  if (!values.check) {
-    const { node, version } = await update(found.tag, current);
-    console.log(`node=${node}\nversion=${version}`);
-  }
+  return {
+    version,
+    message: `Version ${version}, on Node.js ${node} from nodejs-mobile-reborn ${tag}`,
+  };
 }
 
 if (require.main === module) {
-  main().catch((error) => {
-    console.error(`error: ${error.message}`);
-    process.exit(1);
-  });
+  runTool({ plan, update });
 }
 
 module.exports = {
-  compareVersions,
   describeRelease,
   requireSameIosVersion,
-  updateChangelog,
   updateNodeVersion,
 };

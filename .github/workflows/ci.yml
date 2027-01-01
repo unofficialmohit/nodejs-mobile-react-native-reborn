@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # update.yml tests a new version of Node.js with the same jobs.
+  # update.yml tests new versions of Node.js and React Native with the same jobs.
   workflow_call:
     inputs:
       ref:

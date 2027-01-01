@@ -24,7 +24,12 @@ export default defineConfig([
   },
   {
     // These run in Node.js, not in React Native.
-    files: ['scripts/**/*.js', 'rn-bridge/**/*.js', '**/nodejs-assets/**/*.js'],
+    files: [
+      'scripts/**/*.js',
+      'tools/**/*.js',
+      'rn-bridge/**/*.js',
+      '**/nodejs-assets/**/*.js',
+    ],
     languageOptions: {
       globals: { __filename: 'readonly', Buffer: 'readonly' },
     },

@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # update.yml tests a new version of Node.js with the same jobs.
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -16,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -30,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -42,6 +52,21 @@ jobs:
       - run: yarn install --immutable
       - run: ./gradlew :app:assembleRelease --no-daemon --console=plain
         working-directory: example/android
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the self-test in an emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          arch: x86_64
+          emulator-build: 15917651 # the one that nodejs-mobile-reborn is tested with
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node tools/self-test.js android example/android/app/build/outputs/apk/release/app-release.apk
 
   # Both package managers share one job, because GitHub often has only one Mac available.
   ios:
@@ -51,9 +76,13 @@ jobs:
         -scheme NodejsMobileReactNativeRebornExample
         -configuration Release
         -sdk iphonesimulator
+        -derivedDataPath build/derived
         CODE_SIGNING_ALLOWED=NO
+      APP: example/ios/build/derived/Build/Products/Release-iphonesimulator/NodejsMobileReactNativeRebornExample.app
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -67,12 +96,21 @@ jobs:
             -workspace NodejsMobileReactNativeRebornExample.xcworkspace \
             -destination 'generic/platform=iOS Simulator'
         working-directory: example/ios
+      - name: Run the self-test in a simulator
+        timeout-minutes: 20
+        run: node tools/self-test.js ios "$APP"
       - name: Build with Swift Package Manager
         # Also runs if the build with CocoaPods has failed.
+        id: spm
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
+          rm -rf build/derived
           npx react-native spm add --deintegrate --yes
           xcodebuild build $BUILD_SETTINGS \
             -project NodejsMobileReactNativeRebornExample.xcodeproj \
             -destination 'generic/platform=iOS Simulator'
         working-directory: example/ios
+      - name: Run the self-test of that build too
+        if: ${{ !cancelled() && steps.spm.outcome == 'success' }}
+        timeout-minutes: 20
+        run: node tools/self-test.js ios "$APP"

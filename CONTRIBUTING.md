@@ -25,7 +25,8 @@ yarn example android
 yarn example ios
 ```
 
-Run it in a release build as well. This includes a check that an error in Node.js does not end the app.
+Run it in a release build as well. This includes a check that an error in Node.js does not end the app. CI does that with
+`tools/self-test.js`, which also works on your computer with a build for the emulator or the simulator.
 
 The example uses CocoaPods. Changes to `ios`, `cpp` or `scripts` also have to work with Swift Package Manager:
 
@@ -46,17 +47,41 @@ npx react-native spm deinit && pod install   # switch back before you commit
 | `Package.swift`  | The iOS code for Swift Package Manager, set up by `scripts/spm-plugin.js`   |
 | `scripts`        | Run during the build: download Node.js, package the project, compile addons |
 | `template`       | The project that `init` creates                                             |
+| `tools`          | Used in this repository only: run the self-test, update Node.js             |
 | `example`        | Example app with the self-test                                              |
 
 `src/codec.ts` and `rn-bridge/codec.js` implement the same message format. Always change both.
 
 ## Updating Node.js
 
-Change `node-release.json`: the version, the URL and the SHA-256 checksums of the four archives. The checksums are part
-of the [GitHub release](https://github.com/digidem/nodejs-mobile/releases). Then run the example app on both platforms.
+Node.js comes from [nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn), and updates are
+automatic. Every hour, the workflow `Update Node.js` looks for a new release of it. If there is one, the workflow
 
-The `lite` flavor for Android is built with other V8 settings, which `configureHeaders` in `scripts/fetch-libnode.js` adds
-to the headers. Compare them with the documentation of the release.
+1. changes `node-release.json`, the documentation, the changelog and the version, on a branch named `update/<version>`
+2. runs everything that `CI` runs: the checks, the builds for Android and iOS, and the self-test of the example app in an
+   emulator and in a simulator
+3. moves `main` to that commit, creates a release and publishes it to npm
+
+If a step before the last one fails, `main` and npm stay as they are, and the workflow opens an issue with the label
+`update-failed`. It tries that version again when the issue is closed. An update is always published together with
+everything else that is on `main`.
+
+To start it at once or for another version, open **Actions > Update Node.js > Run workflow**. To prepare an update on your
+computer:
+
+```sh
+node tools/update-node.js         # or with a version, such as 1.0.2
+```
+
+An update with a new major version of Node.js raises the minor version of this package, and the major version from 1.0.0
+on. Other updates raise the last number. If the changelog already has a section for a version that was not released, the
+update becomes part of it.
+
+If the library needs a newer iOS, the update fails, because apps have to be changed for it. Change the minimum version in
+the podspec, `Package.swift`, the example app and the documentation yourself, and close the issue.
+
+If only the last step failed, `main` already has the update. Create the release for its version by hand, or start the
+`Publish` workflow for its tag if the release exists.
 
 ## Releasing
 

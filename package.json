@@ -72,7 +72,7 @@
   "bugs": {
     "url": "https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn/issues"
   },
-  "homepage": "https://github.com/unofficialmohit/nodejs-mobile-react-native-reborn#readme",
+  "homepage": "https://unofficialmohit.github.io/nodejs-mobile-reborn/react-native/",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/"
   },

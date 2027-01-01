@@ -13,11 +13,11 @@ const path = require('node:path');
 const PACKAGE_DIR = path.join(__dirname, '..');
 const SWIFT_NAME = 'NodejsMobileReactNativeReborn';
 
-function fetchLibnode(appDir) {
+function fetchLibnode() {
   // A process of its own, because plugins cannot be asynchronous.
   const { status } = spawnSync(
     process.execPath,
-    [path.join(__dirname, 'fetch-libnode.js'), 'ios', '--app-dir', appDir],
+    [path.join(__dirname, 'fetch-libnode.js'), 'ios'],
     { stdio: 'inherit' }
   );
   if (status !== 0) {
@@ -57,7 +57,7 @@ module.exports = function plugin({ appRoot, projectRoot, outputDir, react }) {
       'Loading React Native as a remote Swift package is not supported.'
     );
   }
-  fetchLibnode(projectRoot);
+  fetchLibnode();
   const link = linkPackage(appRoot);
 
   // Becomes part of the Xcode project, so it must not contain absolute paths.

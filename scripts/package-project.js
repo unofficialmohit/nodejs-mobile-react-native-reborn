@@ -68,7 +68,7 @@ function describeAddons(addons, toLibraryPath) {
 }
 
 function packageForAndroid(options) {
-  const { flavor, projectDir, skipAddons } = readConfig(options['app-dir']);
+  const { projectDir, skipAddons } = readConfig(options['app-dir']);
   const assetsDir = path.join(options['assets-dir'], 'nodejs-mobile');
   const jniLibsDir = options['jni-libs-dir'];
   emptyDirectory(options['assets-dir']);
@@ -87,7 +87,6 @@ function packageForAndroid(options) {
       ndkDir: options['ndk-dir'],
       minSdk: Number(options['min-sdk']),
       libnodeDir: path.join(PACKAGE_DIR, 'android', 'libnode'),
-      flavor,
     });
     const addons = collectAddons(files, target, {
       projectDir,
@@ -178,7 +177,7 @@ function describeInput(files, target, settings) {
 function packageForIos(env) {
   const iosDir = path.resolve(env.NODEJS_MOBILE_IOS_DIR);
   const appDir = env.NODEJS_MOBILE_APP_DIR ?? path.dirname(iosDir);
-  const { flavor, projectDir, skipAddons } = readConfig(appDir);
+  const { projectDir, skipAddons } = readConfig(appDir);
   const outputDir = path.join(env.CODESIGNING_FOLDER_PATH, 'nodejs-project');
   if (!fs.existsSync(projectDir)) {
     fs.rmSync(outputDir, { recursive: true, force: true });
@@ -192,11 +191,9 @@ function packageForIos(env) {
     sdk,
     minVersion,
     libnodeDir: path.join(PACKAGE_DIR, 'ios', 'libnode'),
-    flavor,
   });
   const projectFiles = listProjectFiles(projectDir);
   const input = describeInput(projectFiles, target, [
-    flavor,
     skipAddons,
     shouldCompile(projectDir),
   ]);

@@ -9,12 +9,13 @@ ios_dir = Pathname.new(Pod::Config.instance.installation_root.to_s)
 unless system(
   ENV["NODE_BINARY"] || "node",
   File.join(__dir__, "scripts", "fetch-libnode.js"),
-  "ios",
-  "--app-dir",
-  ios_dir.parent.to_s
+  "ios"
 )
   raise "nodejs-mobile-react-native-reborn: Node.js for iOS could not be downloaded, see the messages above."
 end
+
+# The oldest version that Node.js supports.
+min_ios_version = [min_ios_version_supported, "16.5"].max_by { |version| Gem::Version.new(version) }
 
 # There is no Node.js binary for simulators on Intel Macs.
 excluded_archs = { "EXCLUDED_ARCHS[sdk=iphonesimulator*]" => "x86_64" }
@@ -30,7 +31,7 @@ Pod::Spec.new do |s|
   s.license      = package["license"]
   s.authors      = package["author"]
 
-  s.platforms    = { :ios => min_ios_version_supported }
+  s.platforms    = { :ios => min_ios_version }
   s.source       = { :http => "https://registry.npmjs.org/nodejs-mobile-react-native-reborn/-/nodejs-mobile-react-native-reborn-#{s.version}.tgz" }
 
   s.source_files = "ios/*.{h,mm}", "cpp/*.{h,cpp}"

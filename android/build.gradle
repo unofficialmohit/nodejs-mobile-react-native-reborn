@@ -81,12 +81,9 @@ abstract class NodeScriptTask extends DefaultTask {
 
 /** Downloads the Node.js library unless it is already there. */
 abstract class FetchLibnodeTask extends NodeScriptTask {
-  @Input
-  abstract Property<String> getAppDirectory()
-
   @TaskAction
   void run() {
-    runScript("fetch-libnode.js", ["android", "--app-dir", appDirectory.get()])
+    runScript("fetch-libnode.js", ["android"])
   }
 }
 
@@ -148,7 +145,6 @@ def nodeExecutable = System.getenv("NODE_BINARY") ?: "node"
 def fetchLibnode = tasks.register("fetchLibnode", FetchLibnodeTask) {
   nodeBinary.set(nodeExecutable)
   packageDirectory.set(packageDir)
-  appDirectory.set(appDir.path)
 }
 
 tasks.named("preBuild").configure { dependsOn(fetchLibnode) }

@@ -4,8 +4,9 @@
  * Downloads the Node.js library for a platform and unpacks it into this package.
  * Does nothing if the right version is already there.
  *
- * Usage: node fetch-libnode.js <android|ios> --app-dir <directory of the app>
+ * Usage: node fetch-libnode.js <android|ios>
  */
+const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -13,10 +14,8 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { setTimeout } = require('node:timers/promises');
-const { parseArgs } = require('node:util');
 
 const release = require('../node-release.json');
-const { readConfig } = require('./lib/config');
 const { extract } = require('./lib/zip');
 
 /** How often a download may fail in a row without receiving more data. */
@@ -69,14 +68,19 @@ async function receive(url, file) {
   );
 }
 
-async function download(url, file, sha256) {
+/**
+ * Downloads a file from the first address that works. All of them have the same
+ * file, so each one continues where the one before has stopped.
+ */
+async function download(urls, file, sha256) {
   const partial = `${file}.${process.pid}.partial`;
   let received = 0;
   let failures = 0;
+  let attempt = 0;
   try {
     while (true) {
       try {
-        await receive(url, partial);
+        await receive(urls[attempt % urls.length], partial);
         const actual = await hashFile(partial);
         if (actual !== sha256) {
           fs.rmSync(partial);
@@ -86,12 +90,18 @@ async function download(url, file, sha256) {
         return;
       } catch (error) {
         const size = sizeOf(partial);
-        failures = size > received ? 0 : failures + 1;
-        received = Math.max(received, size);
+        if (size > received) {
+          failures = 0;
+          received = size;
+        } else {
+          failures++;
+          attempt++;
+        }
         if (failures === MAX_FAILURES) {
           throw error;
         }
-        console.log(`[nodejs-mobile] Trying again: ${reasonOf(error)}`);
+        const next = urls[attempt % urls.length];
+        console.log(`[nodejs-mobile] ${reasonOf(error)}, trying ${next}`);
         await setTimeout(RETRY_DELAY);
       }
     }
@@ -100,7 +110,7 @@ async function download(url, file, sha256) {
   }
 }
 
-async function obtainArchive({ file, sha256 }) {
+async function obtainArchive({ file, sha256, urls }) {
   const directory = cacheDir();
   const archive = path.join(directory, file);
   if (fs.existsSync(archive) && (await hashFile(archive)) === sha256) {
@@ -108,13 +118,14 @@ async function obtainArchive({ file, sha256 }) {
   }
   fs.mkdirSync(directory, { recursive: true });
 
-  const url = `${process.env.NODEJS_MOBILE_MIRROR ?? release.baseUrl}/${file}`;
-  console.log(`[nodejs-mobile] Downloading ${url}`);
+  const mirror = process.env.NODEJS_MOBILE_MIRROR;
+  const addresses = (mirror ? [mirror] : urls).map((url) => `${url}/${file}`);
+  console.log(`[nodejs-mobile] Downloading ${addresses[0]}`);
   try {
-    await download(url, archive, sha256);
+    await download(addresses, archive, sha256);
   } catch (error) {
     throw new Error(
-      `Could not download ${url}: ${reasonOf(error)}\n` +
+      `Could not download ${addresses.join(' or ')}: ${reasonOf(error)}\n` +
         'Without access to this address, set NODEJS_MOBILE_MIRROR to a URL that has the file, ' +
         `or place the file in ${directory}`
     );
@@ -123,72 +134,60 @@ async function obtainArchive({ file, sha256 }) {
 }
 
 /**
- * The lite library for 64-bit Android stores pointers in 32 bits. Everything that
- * includes the headers of V8 has to know that, or it reads the wrong memory.
+ * The library comes without the headers of Node.js, which the bridge and addons
+ * are compiled with. They are the same on every platform.
  */
-const POINTER_COMPRESSION = `// Settings that this library was built with.
-#ifdef __LP64__
-#ifndef V8_COMPRESS_POINTERS
-#define V8_COMPRESS_POINTERS
-#endif
-#ifndef V8_31BIT_SMIS_ON_64BIT_ARCH
-#define V8_31BIT_SMIS_ON_64BIT_ARCH
-#endif
-#endif
-
-`;
-
-/** Completes the headers, which come without the settings of the library. */
-function configureHeaders(directory, platform, flavor) {
-  if (platform === 'android' && flavor === 'lite') {
-    // Every other header of V8 includes this one first.
-    const file = path.join(directory, 'include', 'node', 'v8config.h');
-    fs.writeFileSync(file, POINTER_COMPRESSION + fs.readFileSync(file, 'utf8'));
+function extractHeaders(archive, destination) {
+  // Through stdin, because some versions of tar do not accept paths of Windows.
+  // OpenSSL makes up most of the archive, and addons rarely use it.
+  const { status, error, stderr } = spawnSync(
+    'tar',
+    ['-xzf', '-', '--strip-components=1', '--exclude=*/openssl'],
+    { cwd: destination, input: fs.readFileSync(archive), encoding: 'utf8' }
+  );
+  if (error || status !== 0) {
+    throw new Error(
+      `Could not extract ${archive}: ${error ? error.message : stderr}`
+    );
   }
 }
 
-async function fetchLibnode(platform, appDir) {
-  const { flavor } = readConfig(appDir);
-  const asset = release.assets[`${platform}-${flavor}`];
+async function fetchLibnode(platform) {
+  const { [platform]: library, headers } = release.downloads;
+  const installed = `${library.sha256} ${headers.sha256}`;
   const destination = path.join(__dirname, '..', platform, 'libnode');
   const marker = path.join(destination, 'installed.sha256');
-  if (
-    fs.existsSync(marker) &&
-    fs.readFileSync(marker, 'utf8') === asset.sha256
-  ) {
+  if (fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') === installed) {
     return;
   }
 
-  const archive = await obtainArchive(asset);
+  const libraryArchive = await obtainArchive(library);
+  const headersArchive = await obtainArchive(headers);
   const incoming = `${destination}.${process.pid}`;
   try {
-    extract(archive, incoming);
-    configureHeaders(incoming, platform, flavor);
-    fs.writeFileSync(path.join(incoming, 'installed.sha256'), asset.sha256);
+    extract(libraryArchive, incoming);
+    extractHeaders(headersArchive, incoming);
+    fs.writeFileSync(path.join(incoming, 'installed.sha256'), installed);
     fs.rmSync(destination, { recursive: true, force: true });
     fs.renameSync(incoming, destination);
   } finally {
     fs.rmSync(incoming, { recursive: true, force: true });
   }
   console.log(
-    `[nodejs-mobile] Installed Node.js ${release.node} for ${platform} (${flavor})`
+    `[nodejs-mobile] Installed Node.js ${release.node} for ${platform}`
   );
 }
 
 if (require.main === module) {
-  const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: { 'app-dir': { type: 'string' } },
-  });
-  const [platform] = positionals;
-  if (!['android', 'ios'].includes(platform) || !values['app-dir']) {
-    console.error('Usage: node fetch-libnode.js <android|ios> --app-dir <dir>');
+  const [platform] = process.argv.slice(2);
+  if (!['android', 'ios'].includes(platform)) {
+    console.error('Usage: node fetch-libnode.js <android|ios>');
     process.exit(1);
   }
-  fetchLibnode(platform, values['app-dir']).catch((error) => {
+  fetchLibnode(platform).catch((error) => {
     console.error(`error: [nodejs-mobile] ${error.message}`);
     process.exit(1);
   });
 }
 
-module.exports = { configureHeaders, download, fetchLibnode };
+module.exports = { download, extractHeaders };

@@ -1,7 +1,7 @@
 {
   "name": "nodejs-mobile-react-native-reborn",
   "version": "0.1.2",
-  "description": "Run a real Node.js 24 runtime inside React Native apps on Android and iOS. New Architecture TurboModule.",
+  "description": "Run a real Node.js 26 runtime inside React Native apps on Android and iOS. New Architecture TurboModule.",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
   "exports": {
@@ -167,7 +167,8 @@
         "transform": {},
         "testMatch": [
           "<rootDir>/scripts/__tests__/**/*.test.js",
-          "<rootDir>/rn-bridge/__tests__/**/*.test.js"
+          "<rootDir>/rn-bridge/__tests__/**/*.test.js",
+          "<rootDir>/tools/__tests__/**/*.test.js"
         ]
       }
     ]

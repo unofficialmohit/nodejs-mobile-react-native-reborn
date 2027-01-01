@@ -28,8 +28,8 @@ function run(command, args, options) {
 /** Identifies everything that has an influence on the compiled result. */
 function fingerprint(directory, dependencies, target) {
   const hash = createHash('sha256');
-  const { id, flavor, toolchain } = target;
-  hash.update(JSON.stringify([release.version, flavor, id, toolchain]));
+  const { id, toolchain } = target;
+  hash.update(JSON.stringify([release.version, id, toolchain]));
   hash.update(
     JSON.stringify(
       [...dependencies].map(([name, { manifest }]) => [name, manifest.version])
@@ -46,7 +46,7 @@ function fingerprint(directory, dependencies, target) {
 
 /** The headers of Node.js in the layout that node-gyp expects. */
 function prepareHeaders(target, cacheDir) {
-  const name = `headers-${release.version}-${target.flavor}`;
+  const name = `headers-${release.version}`;
   const root = path.join(cacheDir, name);
   const include = path.join(root, 'include', 'node');
   fs.mkdirSync(path.dirname(include), { recursive: true });
@@ -242,7 +242,7 @@ function createLoader(library, target, cacheDir) {
       '-Wl,--no-as-needed',
       '-Wl,-z,max-page-size=16384',
       `-L${directory}`,
-      `-L${path.join(target.libnodeDir, 'bin', target.id)}`,
+      `-L${path.join(target.libnodeDir, 'jni', target.id)}`,
       `-l:${addon}`,
       '-lnode',
       '-o',

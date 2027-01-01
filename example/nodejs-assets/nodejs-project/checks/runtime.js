@@ -18,17 +18,12 @@ function assertWritable(directory) {
 }
 
 module.exports = {
-  'version': () => {
-    assert.equal(process.versions.node.split('.')[0], '24');
-    return `${process.version}, ${process.versions.mobile}, ${process.platform}-${process.arch}`;
+  'platform': () => {
+    assert.match(process.platform, /^(android|ios)$/);
+    return `${process.platform}-${process.arch}`;
   },
   'Intl and Unicode expressions': () => {
-    if (!process.versions.icu) {
-      assert.equal(typeof Intl, 'undefined');
-      return 'not part of the lite flavor';
-    }
-    // As text, because the lite flavor cannot even parse the expression.
-    assert.match('é', new RegExp('^\\p{L}$', 'u'));
+    assert.match('é', /^\p{L}$/u);
     return new Intl.NumberFormat('en-US').format(1234567.89);
   },
   'Web Crypto': async () => {
@@ -46,9 +41,6 @@ module.exports = {
     server.close();
   },
   'node:sqlite': () => {
-    if (!process.config.variables.node_use_sqlite) {
-      return 'not part of the lite flavor';
-    }
     const { DatabaseSync } = require('node:sqlite');
     const database = new DatabaseSync(':memory:');
     assert.equal(database.prepare('SELECT 1 + 1 AS sum').get().sum, 2);

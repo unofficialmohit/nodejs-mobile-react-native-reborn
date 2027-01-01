@@ -1,5 +1,7 @@
 import nodejs from 'nodejs-mobile-react-native-reborn';
 
+import release from '../../node-release.json';
+
 export type Result = { name: string; ok: boolean; detail: string };
 
 const TIMEOUT = 60_000;
@@ -56,9 +58,11 @@ const startChecks: Checks = {
       args: ['--flag', 'with space'],
       env: { EXAMPLE_VALUE: 'a=b ü' },
     });
-    await ready;
+    const versions = await ready;
+    const duration = Date.now() - startedAt;
+    expectEqual(versions, [`v${release.node}`, release.version]);
     expectEqual(nodejs.isRunning(), true);
-    return `${Date.now() - startedAt} ms`;
+    return `${duration} ms`;
   },
 };
 
@@ -129,6 +133,9 @@ export async function runSelfTest(onResult: (result: Result) => void) {
   const report: Result[] = [];
   const add = (result: Result) => {
     report.push(result);
+    // Read by tools/self-test.js.
+    const { name, ok, detail } = result;
+    console.log(`SELF-TEST ${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`);
     onResult(result);
   };
 
@@ -154,12 +161,7 @@ export async function runSelfTest(onResult: (result: Result) => void) {
 
   // Left out during development, because Node.js cannot be started again after it.
   if (!__DEV__) {
-    const exit = await check(
-      'error in Node.js does not end the app',
-      checkExit
-    );
-    add(exit);
-    console.log(`SELF-TEST ${exit.ok ? 'PASS' : 'FAIL'} exit: ${exit.detail}`);
+    add(await check('error in Node.js does not end the app', checkExit));
   }
   const failures = report.filter(({ ok }) => !ok).length;
   console.log(

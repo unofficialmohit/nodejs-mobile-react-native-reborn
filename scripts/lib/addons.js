@@ -41,8 +41,6 @@ function fits(binary, file, target) {
       binary.format === 'elf' &&
       binary.arch === target.arch &&
       (folder === undefined || folder.startsWith('android')) &&
-      // Made for the full library, which stores the objects of V8 differently.
-      !(target.compressesPointers && binary.usesV8) &&
       // Desktop Linux has different system libraries.
       !binary.needed.some((name) => /^(libc\.so\.\d|libc\.musl|ld-)/.test(name))
     );

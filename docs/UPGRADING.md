@@ -1,13 +1,14 @@
 # Upgrading from nodejs-mobile-react-native
 
 The JavaScript API is the same, so most apps only need a new package name, a rebuild and a check of their native
-addons. Node.js goes from version 18 to version 24.
+addons. Node.js goes from version 18 to version 26.
 
 ## Before you start
 
 Your app needs:
 
 - React Native 0.76 or newer with the New Architecture. The old architecture is not supported.
+- iOS 16.5 or newer. See [how to set it](../README.md#minimum-version-of-ios).
 - A Mac with Apple silicon if you use the iOS simulator. Simulators on Intel Macs are not supported.
 - Android devices or emulators with `arm64-v8a`, `armeabi-v7a` or `x86_64`. The 32-bit `x86` architecture is not
   supported.
@@ -49,7 +50,7 @@ These are no longer needed:
 
 ### 4. Reinstall the packages of the Node.js project
 
-Native addons that were built for Node.js 18 may not work with Node.js 24, so start clean:
+Native addons that were built for Node.js 18 may not work with Node.js 26, so start clean:
 
 ```sh
 cd nodejs-assets/nodejs-project
@@ -142,14 +143,15 @@ your project. Use `path.join(__dirname, 'config.json')`.
   `prebuilds/ios-x64` and `prebuilds/android-ia32` are ignored.
 - On iOS, addons are added to the app as signed frameworks and other binaries are left out, as the App Store requires.
 
-If an addon does not compile, update it first. Old versions often do not support Node.js 24.
+If an addon does not compile, update it first. Old versions often do not support Node.js 26.
 
-### Node.js 24
+### Node.js 26
 
-Your code and your packages now run on Node.js 24 instead of 18. The release notes of
+Your code and your packages now run on Node.js 26 instead of 18. The release notes of
 [Node.js 20](https://nodejs.org/en/blog/announcements/v20-release-announce),
-[Node.js 22](https://nodejs.org/en/blog/announcements/v22-release-announce) and
-[Node.js 24](https://nodejs.org/en/blog/release/v24.0.0) list what was added and removed. If a package fails, look for
+[Node.js 22](https://nodejs.org/en/blog/announcements/v22-release-announce),
+[Node.js 24](https://nodejs.org/en/blog/release/v24.0.0) and
+[Node.js 26](https://nodejs.org/en/blog/release/v26.0.0) list what was added and removed. If a package fails, look for
 a newer version of it first.
 
 ## Reported problems of the old package
@@ -157,11 +159,11 @@ a newer version of it first.
 | Problem                                                                                     | Now                                                          |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Google Play requires support for 16 KB memory pages (#94)                                   | All libraries are aligned to 16 KB                           |
-| No Node.js 20 or newer (#90, #97)                                                           | Node.js 24                                                   |
+| No Node.js 20 or newer (#90, #97)                                                           | Node.js 26                                                   |
 | Build errors with new Gradle versions (#95) and the New Architecture (#12, #78, #88)        | Built for current Gradle versions and the New Architecture   |
 | `Cannot read property 'default' of undefined` and other emitter errors (#17, #18, #71, #84) | No internal modules of React Native are used                 |
 | `BigInt` cannot be sent (#98)                                                               | Supported                                                    |
-| `ERR_NO_ICU` (#86)                                                                          | The default `full` flavor contains ICU                       |
+| `ERR_NO_ICU` (#86)                                                                          | ICU is always included                                       |
 | Works in development but not in release builds (#89, #91)                                   | The project is packaged in one archive, so no files get lost |
 | App Store rejects the app because of binaries (#21)                                         | Loose binaries are left out, addons are frameworks           |
 | Native modules are compiled in every build (#45)                                            | Compiled addons are cached                                   |

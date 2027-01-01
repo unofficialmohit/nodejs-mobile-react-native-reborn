@@ -2,6 +2,17 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.2.0
+
+- Node.js 26.15.1 instead of 24.24.0, from
+  [nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn) instead of digidem/nodejs-mobile
+- **iOS 16.5 or newer is required**, because Node.js 26 needs it. The README explains
+  [how to set it](README.md#minimum-version-of-ios)
+- `Intl` knows 16 languages instead of only English
+- There is no `lite` flavor anymore. Apps that have it in their `package.json` get the full Node.js and a warning
+- The library for Android is downloaded from Maven Central, or from GitHub if that does not work
+- `NODEJS_MOBILE_MIRROR` also needs the archive with the headers of Node.js
+
 ## 0.1.2
 
 - In the Node.js project, `app` and `channel` can also be imported from `nodejs-mobile-react-native-reborn/rn-bridge`

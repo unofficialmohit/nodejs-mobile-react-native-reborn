@@ -6,7 +6,7 @@ const path = require('node:path');
 const { findDependencies, fingerprint } = require('../lib/compile');
 const { createFiles } = require('./helpers');
 
-const TARGET = { id: 'arm64-v8a', flavor: 'full', toolchain: '/ndk/clang' };
+const TARGET = { id: 'arm64-v8a', toolchain: '/ndk/clang' };
 
 function createProject() {
   const root = createFiles({
@@ -44,7 +44,6 @@ it('compiles again when something relevant changes', () => {
   const first = key();
   expect(key()).toBe(first);
   expect(key({ ...TARGET, id: 'x86_64' })).not.toBe(first);
-  expect(key({ ...TARGET, flavor: 'lite' })).not.toBe(first);
 
   fs.writeFileSync(
     `${root}/node_modules/headers/package.json`,

@@ -60,8 +60,6 @@ function parseElf(data) {
     arch: ELF_MACHINES[data.readUInt16LE(18)],
     needed: needed.map((offset) => readString(data, strings + offset)),
     pageSize: Math.min(...loads.map(({ align }) => align)),
-    // C++ names of V8. Addons that only use Node-API do not have them.
-    usesV8: data.includes('_ZN2v8'),
   };
 }
 

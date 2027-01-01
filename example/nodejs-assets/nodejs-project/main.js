@@ -31,9 +31,6 @@ channel.on('run-checks', async () => channel.post('checks', await runChecks()));
 channel.on('report', (report) => {
   const file = path.join(app.datadir(), 'self-test.json');
   fs.writeFileSync(file, JSON.stringify(report, null, 2));
-  for (const { name, ok, detail } of report) {
-    console.log(`SELF-TEST ${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`);
-  }
   channel.post('report-saved');
 });
 channel.on('crash', () => {
@@ -46,4 +43,4 @@ app.on('pause', (lock) => {
 });
 app.on('resume', () => console.log('SELF-TEST EVENT resume'));
 
-channel.post('ready', process.version);
+channel.post('ready', process.version, process.versions.mobile);

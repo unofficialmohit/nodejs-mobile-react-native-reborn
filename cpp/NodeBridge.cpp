@@ -10,11 +10,6 @@
 #include <node.h>
 #include <uv.h>
 
-#ifdef __APPLE__
-// Exported by NodeMobile.framework.
-extern "C" int node_start(int argc, char *argv[]);
-#endif
-
 namespace nodejsmobile {
 namespace {
 
@@ -204,11 +199,7 @@ int runNode(const std::vector<std::string> &args) {
   argv[args.size()] = nullptr;
 
   const int argc = static_cast<int>(args.size());
-#ifdef __APPLE__
-  const int code = node_start(argc, argv);
-#else
   const int code = node::Start(argc, argv);
-#endif
 
   std::lock_guard<std::mutex> lock(bridge().mutex);
   bridge().ended = true;

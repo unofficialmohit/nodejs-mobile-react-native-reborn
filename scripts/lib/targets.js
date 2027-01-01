@@ -23,7 +23,7 @@ function findNdkTools(ndkDir) {
   return host && path.join(prebuilt, host, 'bin');
 }
 
-function androidTarget(abi, { ndkDir, minSdk, libnodeDir, flavor }) {
+function androidTarget(abi, { ndkDir, minSdk, libnodeDir }) {
   const { arch, triple } = ANDROID_ABIS[abi];
   const tools = findNdkTools(ndkDir) ?? '';
   const clang = path.join(
@@ -34,15 +34,13 @@ function androidTarget(abi, { ndkDir, minSdk, libnodeDir, flavor }) {
     platform: 'android',
     id: abi,
     arch,
-    flavor,
-    compressesPointers: flavor === 'lite' && arch !== 'arm',
     libnodeDir,
     toolchain: clang,
     gypFormat: 'make-android',
     gypVariables: {
       OS: 'android',
       android_ndk_path: ndkDir ?? '',
-      libnode_dir: path.join(libnodeDir, 'bin', abi),
+      libnode_dir: path.join(libnodeDir, 'jni', abi),
     },
     env: {
       CC: clang,
@@ -54,7 +52,7 @@ function androidTarget(abi, { ndkDir, minSdk, libnodeDir, flavor }) {
   };
 }
 
-function iosTarget({ sdk, minVersion, libnodeDir, flavor }) {
+function iosTarget({ sdk, minVersion, libnodeDir }) {
   const isSimulator = sdk === 'iphonesimulator';
   const platformName = isSimulator ? 'ios-simulator' : 'ios';
   const flags = `-target arm64-apple-ios${minVersion}${isSimulator ? '-simulator' : ''}`;
@@ -63,7 +61,6 @@ function iosTarget({ sdk, minVersion, libnodeDir, flavor }) {
     id: `${platformName}-arm64`,
     arch: 'arm64',
     machoPlatform: platformName,
-    flavor,
     libnodeDir,
     toolchain: flags,
     gypFormat: 'make-mac',

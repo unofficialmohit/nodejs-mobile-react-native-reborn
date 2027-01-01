@@ -1,23 +1,28 @@
 {
-  "version": "24.24.0-0",
-  "node": "24.24.0",
-  "baseUrl": "https://github.com/digidem/nodejs-mobile/releases/download/v24.24.0-0",
-  "assets": {
-    "android-full": {
-      "file": "nodejs-mobile-android-24.24.0-0.zip",
-      "sha256": "8d563b4b51c3308a5ae97553294c890725b0bd71d7a2d24a2ba77d74115dbbc7"
+  "version": "1.0.1",
+  "node": "26.15.1",
+  "downloads": {
+    "android": {
+      "file": "nodejs-mobile-reborn-1.0.1.aar",
+      "sha256": "b9647df9da8c541c82fda27991555c4c02f92b04ba432fde88523273568f0df3",
+      "urls": [
+        "https://repo1.maven.org/maven2/io/github/unofficialmohit/nodejs-mobile-reborn/1.0.1",
+        "https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download/1.0.1"
+      ]
     },
-    "android-lite": {
-      "file": "nodejs-mobile-android-lite-24.24.0-0.zip",
-      "sha256": "5315993081b0e5c8725eaeda83c28a8fa97914e808bbd7351652f81a12b7a171"
+    "ios": {
+      "file": "NodeMobile-1.0.1.xcframework.zip",
+      "sha256": "3a44a3581200a9c1e92515b8662cbaf2b400cf2efdd25147e4001a90b557c8fd",
+      "urls": [
+        "https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download/1.0.1"
+      ]
     },
-    "ios-full": {
-      "file": "nodejs-mobile-ios-24.24.0-0.zip",
-      "sha256": "79360cec946a2b1f5428da99ed184f21160260b73238a7ec8603a8d79e196341"
-    },
-    "ios-lite": {
-      "file": "nodejs-mobile-ios-lite-24.24.0-0.zip",
-      "sha256": "08b47ba1eb48fa1d7efaaaa329a6ce0f42c6ce3e23097d8a4e2c313f17f3a1d7"
+    "headers": {
+      "file": "node-v26.15.1-headers.tar.gz",
+      "sha256": "3f60c4c9207036010691b8506556dca58b8e7857958bdf0cb09e408692d206d2",
+      "urls": [
+        "https://nodejs.org/dist/v26.15.1"
+      ]
     }
   }
 }

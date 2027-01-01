@@ -43,7 +43,6 @@ describe('inspectBinary', () => {
       arch: 'arm64',
       needed: ['libnode.so', 'libc.so'],
       pageSize: 4096,
-      usesV8: false,
     });
     expect(inspectBinary(`${root}/b.node`)).toEqual({
       format: 'macho',
@@ -100,22 +99,6 @@ describe('collectAddons', () => {
         ['node_modules/a/build/Release/a.node'],
       ]);
     }
-  });
-
-  it('compiles addons that need other settings than their prebuilt files', () => {
-    const files = {
-      ...PACKAGE,
-      'node_modules/a/prebuilds/android-arm64/a.node': createElf({
-        needed: ['libnode.so', '_ZN2v811HandleScopeC1EPNS_7IsolateE'],
-      }),
-    };
-    collect(files, { ...ANDROID, compressesPointers: false });
-    expect(compile).not.toHaveBeenCalled();
-    collect(files, { ...ANDROID, compressesPointers: true });
-    expect(compile).toHaveBeenCalledTimes(1);
-    // Addons for Node-API work with every library.
-    collect(PREBUILDS, { ...ANDROID, compressesPointers: true });
-    expect(compile).toHaveBeenCalledTimes(1);
   });
 
   it('does not compile when that is turned off', () => {

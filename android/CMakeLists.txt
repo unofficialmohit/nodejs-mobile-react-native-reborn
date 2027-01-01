@@ -8,7 +8,7 @@ set(LIBNODE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libnode)
 
 add_library(node SHARED IMPORTED)
 set_target_properties(node PROPERTIES
-  IMPORTED_LOCATION ${LIBNODE_DIR}/bin/${ANDROID_ABI}/libnode.so)
+  IMPORTED_LOCATION ${LIBNODE_DIR}/jni/${ANDROID_ABI}/libnode.so)
 
 add_library(nodejsmobilebridge SHARED
   ${CMAKE_CURRENT_SOURCE_DIR}/../cpp/NodeBridge.cpp

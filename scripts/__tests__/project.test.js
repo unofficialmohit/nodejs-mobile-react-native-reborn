@@ -58,17 +58,19 @@ describe('readConfig', () => {
   it('has defaults', () => {
     const root = createFiles({});
     expect(readConfig(root)).toEqual({
-      flavor: 'full',
       projectDir: path.join(root, 'nodejs-assets', 'nodejs-project'),
       skipAddons: [],
     });
   });
 
-  it('reads settings and rejects unknown flavors', () => {
-    expect(read({ flavor: 'lite', skipAddons: ['a'] })).toMatchObject({
-      flavor: 'lite',
+  it('reads settings and warns about the flavor that no longer exists', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(read({ flavor: 'full', skipAddons: ['a'] })).toMatchObject({
       skipAddons: ['a'],
     });
-    expect(() => read({ flavor: 'tiny' })).toThrow('must be one of');
+    expect(warn).not.toHaveBeenCalled();
+    read({ flavor: 'lite' });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"lite"'));
+    warn.mockRestore();
   });
 });

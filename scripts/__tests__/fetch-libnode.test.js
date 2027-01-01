@@ -1,5 +1,6 @@
 'use strict';
 
+const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -7,7 +8,8 @@ const path = require('node:path');
 
 jest.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
 
-const { configureHeaders, download } = require('../fetch-libnode');
+const release = require('../../node-release.json');
+const { download, extractHeaders } = require('../fetch-libnode');
 const { createFiles } = require('./helpers');
 
 const CONTENT = Buffer.alloc(1000, 'content');
@@ -49,7 +51,7 @@ afterEach(async () => {
 
 it('continues an interrupted download', async () => {
   const file = path.join(createFiles({}), 'file.zip');
-  await download(await serve(40), file, SHA256);
+  await download([await serve(40)], file, SHA256);
   expect(fs.readFileSync(file).equals(CONTENT)).toBe(true);
   expect(requests[0]).toBeUndefined();
   expect(requests.length).toBeGreaterThan(10);
@@ -61,7 +63,7 @@ it('starts again if the server cannot continue', async () => {
   const file = path.join(createFiles({ 'file.zip.partial': 'x' }), 'file.zip');
   const url = await serve(CONTENT.length, { ranges: false });
   fs.writeFileSync(`${file}.${process.pid}.partial`, 'half');
-  await download(url, file, SHA256);
+  await download([url], file, SHA256);
   expect(requests).toEqual(['bytes=4-']);
   expect(fs.readFileSync(file).equals(CONTENT)).toBe(true);
 });
@@ -69,19 +71,49 @@ it('starts again if the server cannot continue', async () => {
 it('never keeps a file with a wrong checksum', async () => {
   const file = path.join(createFiles({}), 'file.zip');
   const url = await serve(CONTENT.length, { content: Buffer.from('other') });
-  await expect(download(url, file, SHA256)).rejects.toThrow('checksum');
+  await expect(download([url], file, SHA256)).rejects.toThrow('checksum');
   expect(requests).toHaveLength(10);
   expect(fs.readdirSync(path.dirname(file))).toEqual([]);
 });
 
-it('adds the settings of the lite library for Android to its headers', () => {
-  const root = createFiles({ 'include/node/v8config.h': '#define X\n' });
-  const read = () => fs.readFileSync(`${root}/include/node/v8config.h`, 'utf8');
-  configureHeaders(root, 'android', 'full');
-  configureHeaders(root, 'ios', 'lite');
-  expect(read()).toBe('#define X\n');
-  configureHeaders(root, 'android', 'lite');
-  expect(read()).toMatch(
-    /#ifdef __LP64__[^]*V8_COMPRESS_POINTERS[^]*#define X/
+it('uses the next address if one does not work', async () => {
+  const file = path.join(createFiles({}), 'file.zip');
+  const url = await serve(CONTENT.length);
+  const missing = 'http://127.0.0.1:1/file.zip';
+  await download([missing, url], file, SHA256);
+  expect(requests).toHaveLength(1);
+  expect(fs.readFileSync(file).equals(CONTENT)).toBe(true);
+
+  // Stays with the first one as long as it works.
+  await download([url, missing], file, SHA256);
+  expect(requests).toHaveLength(2);
+});
+
+it('gets Android from Maven Central first, and iOS from GitHub', () => {
+  const hosts = ({ urls }) => urls.map((url) => new URL(url).host);
+  expect(hosts(release.downloads.android)).toEqual([
+    'repo1.maven.org',
+    'github.com',
+  ]);
+  expect(hosts(release.downloads.ios)).toEqual(['github.com']);
+});
+
+it('extracts the headers without those of OpenSSL', () => {
+  const root = createFiles({
+    'node-v1/include/node/node.h': 'node',
+    'node-v1/include/node/uv/unix.h': 'uv',
+    'node-v1/include/node/openssl/ssl.h': 'ssl',
+  });
+  const archive = path.join(root, 'headers.tar.gz');
+  execFileSync('tar', ['-czf', 'headers.tar.gz', 'node-v1'], { cwd: root });
+  const output = createFiles({});
+  extractHeaders(archive, output);
+  const include = path.join(output, 'include', 'node');
+  expect(fs.readdirSync(include).sort()).toEqual(['node.h', 'uv']);
+  expect(fs.readFileSync(path.join(include, 'uv', 'unix.h'), 'utf8')).toBe(
+    'uv'
   );
+
+  fs.writeFileSync(archive, 'damaged');
+  expect(() => extractHeaders(archive, output)).toThrow('Could not extract');
 });

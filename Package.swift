@@ -16,7 +16,7 @@ let react: [Target.Dependency] = [
 
 let package = Package(
     name: "NodejsMobileReactNativeReborn",
-    platforms: [.iOS("15.1")],
+    platforms: [.iOS("16.5")],
     products: [
         .library(
             name: "NodejsMobileReactNativeReborn",

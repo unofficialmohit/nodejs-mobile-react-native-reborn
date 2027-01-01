@@ -3,7 +3,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const FLAVORS = ['full', 'lite'];
 const DEFAULT_PROJECT_DIR = 'nodejs-assets/nodejs-project';
 
 /** Reads the `nodejs-mobile` section of the package.json of an app. */
@@ -17,14 +16,13 @@ function readConfig(appDir) {
       throw error;
     }
   }
-  const flavor = settings.flavor ?? 'full';
-  if (!FLAVORS.includes(flavor)) {
-    throw new Error(
-      `"nodejs-mobile.flavor" in package.json must be one of ${FLAVORS.join(', ')}, not "${flavor}"`
+  if (settings.flavor === 'lite') {
+    console.warn(
+      'warning: [nodejs-mobile] There is no "lite" flavor of Node.js anymore, so the app contains the full one. ' +
+        'Remove "nodejs-mobile.flavor" from package.json.'
     );
   }
   return {
-    flavor,
     projectDir: path.resolve(
       appDir,
       settings.projectDir ?? DEFAULT_PROJECT_DIR

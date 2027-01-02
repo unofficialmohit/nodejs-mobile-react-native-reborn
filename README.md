@@ -30,6 +30,9 @@ Coming from `nodejs-mobile-react-native`? Read the [upgrade guide](docs/UPGRADIN
 
 Expo Go cannot load this package, because it contains native code.
 
+On Android, the package adds the permissions `INTERNET` and `ACCESS_NETWORK_STATE` to your app. Neither asks the user
+anything.
+
 ## Installation
 
 ```sh
@@ -51,7 +54,7 @@ With Swift Package Manager, which needs React Native 0.89 or newer:
 cd ios && npx react-native spm
 ```
 
-Then rebuild the app. The Node.js library (about 85 MB for Android, 52 MB for iOS) is downloaded once, by the first
+Then rebuild the app. The Node.js library (about 70 MB for Android, 41 MB for iOS) is downloaded once, by the first
 Android build and by the iOS command above. Its checksum is verified, and it is kept in a cache for your other projects.
 For Android it comes from Maven Central, or from GitHub if that does not work. For iOS it comes from GitHub. The headers
 of Node.js (10 MB) come from nodejs.org.
@@ -220,6 +223,13 @@ There is nothing else to install, and you do not add anything to the `package.js
 becomes part of the project when the app is built. TypeScript finds the types in the `node_modules` of your app, and also
 needs `@types/node`.
 
+If you write the Node.js side in TypeScript, in a folder of its own, install the package there for its types. That does
+not install React or React Native:
+
+```sh
+npm install --save-dev nodejs-mobile-react-native-reborn @types/node
+```
+
 The short name `rn-bridge` works as well and gives you the same `app` and `channel`: `require('rn-bridge')`.
 
 ### `channel`
@@ -251,6 +261,16 @@ app.on('pause', (lock) => {
 app.on('resume', () => {
   server.listen(port);
 });
+```
+
+## Faster starts
+
+Node.js keeps the compiled form of your scripts and packages in the cache directory of the app, and loads that at the
+next start. It writes it five seconds after the start, and again whenever the app goes to the background. There is
+nothing to set up. To turn it off:
+
+```ts
+nodejs.start('main.js', { env: { NODE_DISABLE_COMPILE_CACHE: '1' } });
 ```
 
 ## Packages with native code
@@ -304,7 +324,7 @@ These environment variables affect the build:
 
 ## App size
 
-Node.js takes up 75 to 80 MB on the device. The download of the app grows by 25 to 30 MB.
+Node.js takes up 55 to 61 MB on the device. The download of the app grows by 20 to 23 MB.
 On Android, publish an App Bundle, so that every user only gets the architecture of their device.
 
 ## Limitations
@@ -314,6 +334,11 @@ On Android, publish an App Bundle, so that every user only gets the architecture
   other programs, and Android does not allow it for files in the storage of the app. Use worker threads instead.
 - iOS does not allow apps to create machine code, so JavaScript is only interpreted there. CPU-intensive code is slower
   than on Android, and WebAssembly runs through a much slower JavaScript implementation.
+- Node.js does not run `.ts` files. Compile them to JavaScript before you build the app. The
+  [guide of the library](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/docs/guides.md#typescript)
+  shows how.
+- `dns.resolve()` and similar functions read the DNS servers of the phone once. After a change of network, use a new
+  `dns.Resolver()`. `fetch`, `http` and `dns.lookup()` are not affected.
 - `Intl` knows 16 languages with all their regions, and uses English for others. The
   [guide of the library](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/docs/guides.md#languages) lists
   them and explains how to add more.

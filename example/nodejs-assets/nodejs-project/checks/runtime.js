@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const dns = require('node:dns');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -39,6 +40,16 @@ module.exports = {
     assert.equal(await (await fetch(url)).text(), 'hello');
     server.closeAllConnections();
     server.close();
+  },
+  // dns.lookup() asks the system. These ask the DNS servers of the phone, which
+  // Node.js has to know for that.
+  'dns.resolveMx': async () => {
+    const servers = dns.getServers();
+    assert.notDeepEqual(servers, ['127.0.0.1'], 'only 127.0.0.1 is known');
+    const records = await dns.promises.resolveMx('gmail.com');
+    assert.ok(records.length > 0);
+    assert.match(records[0].exchange, /google\.com$/);
+    return `${records.length} records, ${servers.length} servers`;
   },
   'node:sqlite': () => {
     const { DatabaseSync } = require('node:sqlite');

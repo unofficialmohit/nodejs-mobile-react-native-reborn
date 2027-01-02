@@ -1,13 +1,18 @@
 'use strict';
 
 /**
- * Runs before the project. Adapts two things that work differently when Node.js
- * is embedded in an app: ending the process and loading native addons.
+ * Runs before the project. Adapts three things that work differently when Node.js
+ * is embedded in an app: ending the process, keeping compiled code for the next
+ * start, and loading native addons.
  */
 const fs = require('node:fs');
+const { flushCompileCache } = require('node:module');
 const path = require('node:path');
 const { inspect } = require('node:util');
 const { isMainThread } = require('node:worker_threads');
+
+/** When most projects have loaded their modules, in milliseconds. */
+const LOADED_AFTER = 5000;
 
 const PROJECT_DIR = path.resolve(__dirname, '..', '..');
 
@@ -28,6 +33,14 @@ function endOnlyNode() {
     );
     process.exit(process.exitCode || 1);
   });
+}
+
+/**
+ * Node.js writes its compile cache when it exits, but the system ends an app
+ * without that. `index.js` also writes it when the app goes to the background.
+ */
+function keepCompiledCode() {
+  setTimeout(flushCompileCache, LOADED_AFTER).unref();
 }
 
 function loadAddonsFromApp() {
@@ -62,5 +75,6 @@ function loadAddonsFromApp() {
 
 if (isMainThread) {
   endOnlyNode();
+  keepCompiledCode();
 }
 loadAddonsFromApp();

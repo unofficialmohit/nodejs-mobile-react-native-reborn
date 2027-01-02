@@ -2,6 +2,26 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.3.0
+
+- `dns.resolve()`, `dns.resolveMx()` and the similar functions work on Android. They failed with `ECONNREFUSED`, because
+  Node.js did not know the DNS servers of the phone. This adds the permission `ACCESS_NETWORK_STATE`, which does not ask
+  the user anything
+- **Node.js no longer runs `.ts` files**, which saves 3 MB. Compile them to JavaScript before you build the app, as the
+  [guide](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/docs/guides.md#typescript) shows
+- Node.js takes up a quarter less space on the device: 61 instead of 80 MB on Android (`arm64-v8a`)
+  and 55 instead of 75 MB on iOS. The download of the app gets 5 to 6 MB smaller
+- `Intl.DisplayNames` has the names of countries, languages, scripts and currencies in all 16 languages
+- Native addons can only use Node-API, libuv and the public functions of V8 and Node.js. Functions of other libraries
+  inside Node.js, such as OpenSSL and zlib, are no longer visible to them
+- Releases of the library have symbols for crash reports
+  [of iOS](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/docs/guides.md#debug-and-measure) too
+- Faster starts: Node.js now keeps [compiled code](README.md#faster-starts) for the next start. Until now it only did so
+  when it ended, which hardly ever happens on a phone. Loading Express and socket.io takes 70 instead of 84 ms on a
+  Galaxy S24
+- `react` and `react-native` are optional peer dependencies. A server project that installs this package for the types of
+  the bridge gets no warnings about them, and npm does not install them there
+
 ## 0.2.0
 
 - Node.js 26.15.1 instead of 24.24.0, from

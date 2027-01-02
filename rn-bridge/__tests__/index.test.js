@@ -2,6 +2,11 @@
 
 const { encode, decode } = require('../codec');
 
+const mockFlushCompileCache = jest.fn();
+jest.mock('node:module', () => ({
+  flushCompileCache: mockFlushCompileCache,
+}));
+
 function load() {
   const native = {
     sendMessage: jest.fn(),
@@ -78,6 +83,20 @@ describe('rn-bridge', () => {
       '_SYSTEM_',
       'release-pause-event|7'
     );
+  });
+
+  it('keeps compiled code before the app may be suspended', () => {
+    const { native, bridge, deliver } = load();
+    mockFlushCompileCache.mockClear();
+    native.sendMessage.mockClear();
+    bridge.app.on('pause', (lock) => lock.release());
+    deliver('_SYSTEM_', 'pause|1');
+    expect(mockFlushCompileCache).toHaveBeenCalledTimes(1);
+    expect(mockFlushCompileCache.mock.invocationCallOrder[0]).toBeLessThan(
+      native.sendMessage.mock.invocationCallOrder[0]
+    );
+    deliver('_SYSTEM_', 'resume');
+    expect(mockFlushCompileCache).toHaveBeenCalledTimes(1);
   });
 
   it('reports resume and the data directory', () => {

@@ -107,6 +107,14 @@
     "react": "*",
     "react-native": ">=0.76.0"
   },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
   "workspaces": [
     "example"
   ],

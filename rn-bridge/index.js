@@ -1,6 +1,7 @@
 'use strict';
 
 const { EventEmitter } = require('node:events');
+const { flushCompileCache } = require('node:module');
 const { isMainThread } = require('node:worker_threads');
 const { encode, decode } = require('./codec');
 
@@ -70,6 +71,9 @@ class SystemChannel extends ChannelBase {
       this.emitLocal(event);
       return;
     }
+    // The system may end the app at any time from now on, without Node.js
+    // noticing. This comes first, because the app is suspended after the release.
+    flushCompileCache();
     const lock = new PauseLock(this.listenerCount('pause'), () =>
       native.sendMessage(SYSTEM_CHANNEL, `release-pause-event|${id}`)
     );

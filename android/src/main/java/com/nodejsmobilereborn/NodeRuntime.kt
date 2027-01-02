@@ -1,6 +1,7 @@
 package com.nodejsmobilereborn
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Build
 import android.util.Log
 import java.io.File
@@ -135,6 +136,7 @@ internal object NodeRuntime {
         env.toTypedArray(),
         context.filesDir.absolutePath.encodeToByteArray(),
         request.redirectOutput,
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager,
       )
     acceptsAppEvents = false
     Log.i(TAG, "Node.js ended with code $code")
@@ -199,5 +201,6 @@ internal object NodeRuntime {
     env: Array<ByteArray>,
     dataDir: ByteArray,
     redirectOutput: Boolean,
+    connectivityManager: ConnectivityManager?,
   ): Int
 }

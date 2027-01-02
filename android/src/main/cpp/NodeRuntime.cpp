@@ -10,6 +10,13 @@
 
 #include "NodeBridge.h"
 
+// From c-ares, the DNS library inside libnode.so.
+extern "C" {
+int ares_library_init(int flags);
+void ares_library_init_jvm(JavaVM *jvm);
+int ares_library_init_android(jobject connectivityManager);
+}
+
 namespace {
 
 constexpr const char *kLogTag = "NODEJS-MOBILE";
@@ -134,6 +141,24 @@ void redirectToLogcat(FILE *stream, int fd, int priority) {
   close(pipeFds[1]);
 }
 
+/**
+ * Only Java knows which DNS servers the phone uses. c-ares can ask for them once
+ * it has the JVM and the ConnectivityManager. Without them, dns.resolve() sends
+ * its questions to 127.0.0.1, where nothing answers.
+ */
+void giveDnsServers(jobject connectivityManager) {
+  if (connectivityManager == nullptr) {
+    return;
+  }
+  // c-ares counts its users and forgets both when the last one is gone, which
+  // could be a worker that ends. This one stays.
+  ares_library_init(0);
+  ares_library_init_jvm(javaVm);
+  if (ares_library_init_android(connectivityManager) != 0) {
+    __android_log_write(ANDROID_LOG_WARN, kLogTag, "Cannot read the DNS servers of the phone");
+  }
+}
+
 void postMessage(JNIEnv *env, jclass, jstring channel, jstring data) {
   nodejsmobile::postToNode(toUtf16(env, channel), toUtf16(env, data));
 }
@@ -144,7 +169,8 @@ jint run(
     jobjectArray args,
     jobjectArray environment,
     jbyteArray dataDir,
-    jboolean redirectOutput) {
+    jboolean redirectOutput,
+    jobject connectivityManager) {
   const std::string directory = toUtf8(env, dataDir);
   for (const std::string &entry : toUtf8List(env, environment)) {
     const size_t separator = entry.find('=');
@@ -160,6 +186,7 @@ jint run(
   if (chdir(directory.c_str()) != 0) {
     __android_log_print(ANDROID_LOG_WARN, kLogTag, "Cannot change to %s", directory.c_str());
   }
+  giveDnsServers(connectivityManager);
   nodejsmobile::configure(directory, handleMessage);
   return nodejsmobile::runNode(toUtf8List(env, args));
 }
@@ -183,7 +210,9 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *) {
       {"nativePostMessage",
        "(Ljava/lang/String;Ljava/lang/String;)V",
        reinterpret_cast<void *>(postMessage)},
-      {"nativeRun", "([[B[[B[BZ)I", reinterpret_cast<void *>(run)},
+      {"nativeRun",
+       "([[B[[B[BZLandroid/net/ConnectivityManager;)I",
+       reinterpret_cast<void *>(run)},
   };
   if (onNodeMessage == nullptr || env->RegisterNatives(runtimeClass, methods, 2) != JNI_OK) {
     return JNI_ERR;

@@ -2,6 +2,13 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.4.0
+
+- New function [`keepListening(server)`](README.md#keeplisteningserver) for the Node.js project. When an iPhone is locked
+  while the app is in the background, iOS takes the ports of the app away, and the server refuses every connection from
+  then on. This opens it again when the app comes back
+- The README explains how to find [slow code on iOS](README.md#slow-code-on-ios) with a CPU profile
+
 ## 0.3.0
 
 - `dns.resolve()`, `dns.resolveMx()` and the similar functions work on Android. They failed with `ECONNREFUSED`, because

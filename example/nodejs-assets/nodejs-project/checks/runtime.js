@@ -1,15 +1,25 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const dns = require('node:dns');
+const { once } = require('node:events');
 const fs = require('node:fs');
 const http = require('node:http');
+const { Session } = require('node:inspector');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { Worker } = require('node:worker_threads');
-const { app } = require('rn-bridge');
+const { app, keepListening } = require('rn-bridge');
 
 const root = path.join(__dirname, '..');
+
+async function startServer() {
+  const server = http.createServer((_request, response) =>
+    response.end('hello')
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, url: `http://127.0.0.1:${server.address().port}` };
+}
 
 function assertWritable(directory) {
   const file = path.join(directory, `check-${process.pid}.txt`);
@@ -32,14 +42,25 @@ module.exports = {
     assert.match(Buffer.from(digest).toString('hex'), /^ba7816bf/);
   },
   'http server and fetch': async () => {
-    const server = http.createServer((_request, response) =>
-      response.end('hello')
-    );
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const url = `http://127.0.0.1:${server.address().port}`;
+    const { server, url } = await startServer();
     assert.equal(await (await fetch(url)).text(), 'hello');
     server.closeAllConnections();
     server.close();
+  },
+  'keepListening': async () => {
+    const { server, url } = await startServer();
+    keepListening(server);
+    // What iOS does when the phone is locked while the app is in the background.
+    server._handle.close();
+    await assert.rejects(fetch(url));
+    const startedAt = Date.now();
+    app.emitLocal('resume');
+    await once(server, 'listening');
+    const duration = Date.now() - startedAt;
+    assert.equal(await (await fetch(url)).text(), 'hello');
+    server.closeAllConnections();
+    server.close();
+    return `${duration} ms`;
   },
   // dns.lookup() asks the system. These ask the DNS servers of the phone, which
   // Node.js has to know for that.
@@ -84,6 +105,27 @@ module.exports = {
       worker.once('error', reject).once('exit', resolve)
     );
     assert.equal(code, 0);
+  },
+  'CPU profile': async () => {
+    const session = new Session();
+    session.connect();
+    session.post('Profiler.enable');
+    session.post('Profiler.start');
+    (function calculate() {
+      const end = Date.now() + 100;
+      while (Date.now() < end) {
+        JSON.parse('[1, 2, 3]');
+      }
+    })();
+    const { profile } = await new Promise((resolve, reject) =>
+      session.post('Profiler.stop', (error, result) =>
+        error ? reject(error) : resolve(result)
+      )
+    );
+    session.disconnect();
+    const names = profile.nodes.map(({ callFrame }) => callFrame.functionName);
+    assert.ok(names.includes('calculate'), names.join());
+    return `${profile.samples.length} samples`;
   },
   'deep recursion throws': () => {
     const recurse = () => recurse() + 1;

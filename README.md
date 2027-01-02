@@ -187,7 +187,8 @@ delivered once the project has loaded the bridge.
 
 ## Node.js API
 
-`app` and `channel` are part of this package. Import them in your Node.js project, with `require` or `import`:
+`app`, `channel` and `keepListening` are part of this package. Import what you need in your Node.js project, with
+`require` or `import`:
 
 ```js
 // CommonJS
@@ -230,7 +231,7 @@ not install React or React Native:
 npm install --save-dev nodejs-mobile-react-native-reborn @types/node
 ```
 
-The short name `rn-bridge` works as well and gives you the same `app` and `channel`: `require('rn-bridge')`.
+The short name `rn-bridge` works as well and gives you the same objects: `require('rn-bridge')`.
 
 ### `channel`
 
@@ -256,12 +257,42 @@ has no effect:
 
 ```js
 app.on('pause', (lock) => {
-  server.close(() => lock.release());
+  saveChanges().finally(() => lock.release());
 });
 app.on('resume', () => {
-  server.listen(port);
+  loadNews();
 });
 ```
+
+### `keepListening(server)`
+
+Use this if your project has a server. Otherwise, the server can stop answering on iOS:
+
+**When an iPhone is locked while your app is in the background, iOS takes the ports of the app away.** Node.js is not
+told. The server still looks fine, but it refuses every connection, and your app only sees failed requests. If the phone
+is not locked, the server keeps its port, even if the user spends some minutes in another app.
+
+```js
+const {
+  keepListening,
+} = require('nodejs-mobile-react-native-reborn/rn-bridge');
+
+const server = express().listen(3000, '127.0.0.1');
+keepListening(server);
+```
+
+Whenever the app comes back, this connects to the server. If that fails or takes longer than a second, it closes the
+server and opens it again with the same port and host. The server then emits `listening` once more, or `error` if that
+did not work. You do not have to close the server on `pause`.
+
+It works with the servers of `node:http`, `node:https`, `node:http2` and `node:net`, and with everything that is based on
+them, such as Express and Socket.IO. Connections that were open before, such as WebSockets, have to be made again.
+
+Send the next request when the `AppState` of React Native is `active` again. On an iPhone 15, that was 0.7 seconds after
+`resume`.
+
+**Test this on an iPhone:** open your app, go to the home screen, and lock the phone for at least a minute. Then unlock
+it, go back to your app and send a request. Going to the home screen without locking the phone is not enough.
 
 ## Faster starts
 
@@ -272,6 +303,50 @@ nothing to set up. To turn it off:
 ```ts
 nodejs.start('main.js', { env: { NODE_DISABLE_COMPILE_CACHE: '1' } });
 ```
+
+## Slow code on iOS
+
+iOS does not allow apps to create machine code, so JavaScript is only interpreted there. Code that waits for the network
+or for files hardly notices it. Calculations in JavaScript take much longer: one hash of `bcryptjs` with cost 10 takes 1.2
+seconds on an iPhone 15.
+
+- **Do not calculate while `main.js` loads.** Until that is done, Node.js receives no messages and answers no requests. Do
+  it when the result is needed for the first time.
+- **Use what Node.js has built in.** It is not written in JavaScript. For passwords, there is
+  [`crypto.scrypt()`](https://nodejs.org/docs/latest-v26.x/api/crypto.html#cryptoscryptpassword-salt-keylen-options-callback).
+- **Move long calculations to a worker thread.** They take just as long there, but Node.js keeps answering.
+
+To find out what takes long, record a CPU profile. Put this at the top of `main.js`:
+
+```js
+const fs = require('node:fs');
+const { Session } = require('node:inspector');
+
+const session = new Session();
+session.connect();
+session.post('Profiler.enable');
+session.post('Profiler.start');
+
+setTimeout(() => {
+  session.post('Profiler.stop', (error, { profile }) => {
+    fs.writeFileSync('start.cpuprofile', JSON.stringify(profile));
+  });
+}, 10_000);
+```
+
+Start the app, wait ten seconds, and copy the file to your computer:
+
+```sh
+# iOS, with the name of your iPhone
+xcrun devicectl device copy from --device 'My iPhone' --domain-type appDataContainer \
+  --domain-identifier com.example.app --source Documents/start.cpuprofile --destination start.cpuprofile
+
+# Android, with a debug build
+adb exec-out run-as com.example.app cat files/start.cpuprofile > start.cpuprofile
+```
+
+Open it in Visual Studio Code, or in the **Performance** panel of Chrome. In an ES module, `import` runs before all other
+lines. To see your imports in the profile, load them with `await import()` below these lines instead.
 
 ## Packages with native code
 
@@ -324,7 +399,7 @@ These environment variables affect the build:
 
 ## App size
 
-Node.js takes up 55 to 61 MB on the device. The download of the app grows by 20 to 23 MB.
+Node.js takes up 55 to 62 MB on the device. The download of the app grows by 20 to 23 MB.
 On Android, publish an App Bundle, so that every user only gets the architecture of their device.
 
 ## Limitations
@@ -333,7 +408,8 @@ On Android, publish an App Bundle, so that every user only gets the architecture
 - `child_process` cannot start Node.js again or run programs that packages bring along. iOS does not allow apps to start
   other programs, and Android does not allow it for files in the storage of the app. Use worker threads instead.
 - iOS does not allow apps to create machine code, so JavaScript is only interpreted there. CPU-intensive code is slower
-  than on Android, and WebAssembly runs through a much slower JavaScript implementation.
+  than on Android, and WebAssembly runs through a much slower JavaScript implementation. See
+  [Slow code on iOS](#slow-code-on-ios).
 - Node.js does not run `.ts` files. Compile them to JavaScript before you build the app. The
   [guide of the library](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/docs/guides.md#typescript)
   shows how.
@@ -360,6 +436,8 @@ On Android, publish an App Bundle, so that every user only gets the architecture
 ```sh
 echo "export NODE_BINARY=$(command -v node)" > .xcode.env.local
 ```
+
+**On iOS, the server refuses connections after the phone was locked.** Use [`keepListening`](#keeplisteningserver).
 
 **Where is the output of `console.log`?** On Android in logcat: `adb logcat -s NODEJS-MOBILE`. On iOS in the console of
 Xcode.

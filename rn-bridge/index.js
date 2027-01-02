@@ -10,6 +10,12 @@ const native = process._linkedBinding('rn_bridge');
 const EVENTS_CHANNEL = '_EVENTS_';
 const SYSTEM_CHANNEL = '_SYSTEM_';
 
+/** How long a server may take to accept a connection, in milliseconds. */
+const CONNECT_TIMEOUT = 1000;
+
+/** Where to reach a server that listens on all addresses. */
+const LOOPBACK = { '0.0.0.0': '127.0.0.1', '::': '::1' };
+
 /** `emit` would suggest that events reach React Native, so it is hidden. */
 class ChannelBase extends EventEmitter {
   constructor() {
@@ -84,6 +90,51 @@ class SystemChannel extends ChannelBase {
 const app = new SystemChannel();
 const channel = new EventChannel();
 
+/**
+ * iOS takes the ports of an app away when the phone is locked while the app is in
+ * the background. Node.js is not told, so the server looks fine, but nobody can
+ * connect. This tries it whenever the app comes back, and opens the port again.
+ */
+function keepListening(server) {
+  // Not at the top, because most projects have no server and start faster without.
+  const net = require('node:net');
+  let port;
+  let host;
+  let attempt;
+
+  const finish = (isReachable) => {
+    attempt.destroy();
+    attempt = undefined;
+    // The project may have closed the server in the meantime.
+    if (!isReachable && server.listening) {
+      server.close();
+      server.listen(port, host);
+    }
+  };
+
+  const check = () => {
+    if (attempt || !server.listening) {
+      return;
+    }
+    attempt = net.connect(port, LOOPBACK[host] ?? host);
+    attempt.once('connect', () => finish(true));
+    attempt.once('error', () => finish(false));
+    attempt.setTimeout(CONNECT_TIMEOUT, () => finish(false));
+  };
+
+  const watch = () => {
+    // Asked now, because a server that lost its port may not know it anymore.
+    ({ port, address: host } = server.address());
+    app.off('resume', check).on('resume', check);
+  };
+
+  server.on('listening', watch);
+  server.on('close', () => app.off('resume', check));
+  if (server.listening) {
+    watch();
+  }
+}
+
 // Worker threads can send messages. Only the main thread receives them.
 if (isMainThread) {
   native.setListener((name, data) => {
@@ -92,4 +143,4 @@ if (isMainThread) {
   native.sendMessage(SYSTEM_CHANNEL, 'ready-for-app-events');
 }
 
-module.exports = { app, channel };
+module.exports = { app, channel, keepListening };

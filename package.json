@@ -1,6 +1,6 @@
 {
   "name": "nodejs-mobile-react-native-reborn",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Run a real Node.js 26 runtime inside React Native apps on Android and iOS. New Architecture TurboModule.",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",

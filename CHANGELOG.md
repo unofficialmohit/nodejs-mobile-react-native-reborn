@@ -21,6 +21,7 @@ This project follows [Semantic Versioning](https://semver.org).
   Galaxy S24
 - `react` and `react-native` are optional peer dependencies. A server project that installs this package for the types of
   the bridge gets no warnings about them, and npm does not install them there
+- Node.js 26.15.1, from nodejs-mobile-reborn 1.1.0
 
 ## 0.2.0
 

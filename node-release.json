@@ -1,20 +1,20 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "node": "26.15.1",
   "downloads": {
     "android": {
-      "file": "nodejs-mobile-reborn-1.0.1.aar",
-      "sha256": "b9647df9da8c541c82fda27991555c4c02f92b04ba432fde88523273568f0df3",
+      "file": "nodejs-mobile-reborn-1.1.0.aar",
+      "sha256": "a978c93629d2f2699c1519ceb08d50e62639bb316a79a57472ddb634181bdcc5",
       "urls": [
-        "https://repo1.maven.org/maven2/io/github/unofficialmohit/nodejs-mobile-reborn/1.0.1",
-        "https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download/1.0.1"
+        "https://repo1.maven.org/maven2/io/github/unofficialmohit/nodejs-mobile-reborn/1.1.0",
+        "https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download/1.1.0"
       ]
     },
     "ios": {
-      "file": "NodeMobile-1.0.1.xcframework.zip",
-      "sha256": "3a44a3581200a9c1e92515b8662cbaf2b400cf2efdd25147e4001a90b557c8fd",
+      "file": "NodeMobile-1.1.0.xcframework.zip",
+      "sha256": "bad3493daf34465de634e2e759e0394628fb456dd1b3abc3c7c5d29f5d287356",
       "urls": [
-        "https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download/1.0.1"
+        "https://github.com/unofficialmohit/nodejs-mobile-reborn/releases/download/1.1.0"
       ]
     },
     "headers": {

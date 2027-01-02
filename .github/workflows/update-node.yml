@@ -1,4 +1,5 @@
-# Follows nodejs-mobile-reborn, the library with Node.js. update.yml has the steps.
+# Follows nodejs-mobile-reborn, the library with Node.js, and publishes this package with the same
+# version, also after a patch. update.yml has the steps.
 name: Update Node.js
 on:
   schedule:
@@ -13,7 +14,7 @@ on:
 permissions:
   contents: read
 
-# One update at a time. Each of them changes main and the version of this package.
+# One update at a time. Each of them changes main.
 concurrency:
   group: update
 

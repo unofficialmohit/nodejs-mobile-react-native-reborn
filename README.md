@@ -8,7 +8,8 @@ packages with native code.
 
 **Documentation: [nodejs-mobile-reborn.github.io/react-native](https://nodejs-mobile-reborn.github.io/react-native/)**
 
-- Node.js 26.15.1 from [nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn)
+- Node.js 26.15.1 from [nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn), which has the
+  same version as this package from 1.5.0 on
 - TurboModule for the New Architecture
 - No changes to native code: apart from the [minimum version of iOS](#minimum-version-of-ios), you do not edit Gradle files,
   the Podfile, the Xcode project, Kotlin, Swift or Objective-C
@@ -54,7 +55,7 @@ With Swift Package Manager, which needs React Native 0.89 or newer:
 cd ios && npx react-native spm
 ```
 
-Then rebuild the app. The Node.js library (about 70 MB for Android, 41 MB for iOS) is downloaded once, by the first
+Then rebuild the app. The Node.js library (about 70 MB for Android, 46 MB for iOS) is downloaded once, by the first
 Android build and by the iOS command above. Its checksum is verified, and it is kept in a cache for your other projects.
 For Android it comes from Maven Central, or from GitHub if that does not work. For iOS it comes from GitHub. The headers
 of Node.js (10 MB) come from nodejs.org.

@@ -1,10 +1,12 @@
 # Updates something that this package is built with. update-node.yml and
 # update-react-native.yml start this every hour.
 #
-# If there is a new release, this changes the package on a branch, runs all checks of ci.yml
-# with it, including the self-test in an Android emulator and an iOS simulator, and publishes a
-# new version on GitHub and npm. If anything fails, main and npm stay as they are, and an issue
-# says so.
+# If there is a new release, this changes the package on a branch, and runs all checks of ci.yml
+# with it, including the self-test in an Android emulator and an iOS simulator. Then it moves main
+# there. If anything fails, main and npm stay as they are, and an issue says so.
+#
+# This package always has the same version as the nodejs-mobile-reborn in it. So only an update
+# of that library is published on GitHub and npm, together with everything else that is on main.
 name: Update
 on:
   workflow_call:
@@ -125,13 +127,15 @@ jobs:
             echo '::warning::main has changed during the tests. The next run tries again.'
           fi
       - name: Create the release
-        if: steps.main.outputs.updated == 'true'
+        if: steps.main.outputs.updated == 'true' && needs.prepare.outputs.version != ''
         run: |
           awk '/^## /{section++; next} section == 1' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
-          git push origin --delete "$BRANCH"
-      - name: Publish to npm
+      - name: Delete the branch
         if: steps.main.outputs.updated == 'true'
+        run: git push origin --delete "$BRANCH"
+      - name: Publish to npm
+        if: steps.main.outputs.updated == 'true' && needs.prepare.outputs.version != ''
         run: |
           # A release that a workflow creates does not start publish.yml by itself.
           gh workflow run publish.yml --ref "$TAG"

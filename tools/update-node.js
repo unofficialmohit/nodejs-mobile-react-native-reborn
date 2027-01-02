@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * Moves this package to another release of nodejs-mobile-reborn: changes
- * node-release.json, the documentation, the changelog and the version.
+ * Moves this package to a newer release of nodejs-mobile-reborn: changes
+ * node-release.json, the documentation, the changelog and the version. This package
+ * always has the same version as the library in it.
  *
  * Usage: node tools/update-node.js [version]           default: the newest one
  *        node tools/update-node.js --check [version]   only tells what it would do
@@ -103,8 +104,8 @@ async function findRelease(version) {
 
 /** Returns why there is nothing to do, if that is so. */
 async function findReasonToWait({ tag, age }, current, isRequested) {
-  if (isRequested ? tag === current : compareVersions(tag, current) <= 0) {
-    return `This package already has version ${current}`;
+  if (compareVersions(tag, current) <= 0) {
+    return `This package already has version ${current}, and ${tag} is not newer`;
   }
   const url = `${MAVEN}/${tag}/nodejs-mobile-reborn-${tag}.aar`;
   const { ok } = await fetch(url, { method: 'HEAD' });
@@ -139,11 +140,10 @@ async function update(tag) {
 
   const manifest = read('package.json');
   const oldVersion = JSON.parse(manifest).version;
-  const { version, changelog } = updateChangelog(
+  const changelog = updateChangelog(
     read('CHANGELOG.md'),
-    oldVersion,
-    node.split('.')[0] !== current.node.split('.')[0],
-    `- Node.js ${node}, from nodejs-mobile-reborn ${tag}`
+    `- Everything new in [nodejs-mobile-reborn ${tag}](https://github.com/${LIBRARY}/releases/tag/${tag}), with Node.js ${node}`,
+    tag
   );
   write('node-release.json', `${JSON.stringify(release, null, 2)}\n`);
   write('CHANGELOG.md', changelog);
@@ -151,15 +151,15 @@ async function update(tag) {
     'package.json',
     updateNodeVersion(manifest, current.node, node).replace(
       `"version": "${oldVersion}"`,
-      `"version": "${version}"`
+      `"version": "${tag}"`
     )
   );
   for (const file of ['README.md', 'docs/UPGRADING.md']) {
     write(file, updateNodeVersion(read(file), current.node, node));
   }
   return {
-    version,
-    message: `Version ${version}, on Node.js ${node} from nodejs-mobile-reborn ${tag}`,
+    version: tag,
+    message: `Version ${tag}, the same as nodejs-mobile-reborn, on Node.js ${node}`,
   };
 }
 

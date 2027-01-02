@@ -24,6 +24,9 @@ jobs:
         run: test "$TAG" = "v$(node -p 'require("./package.json").version')"
         env:
           TAG: ${{ github.ref_name }}
+      - name: Compare the version with the one of nodejs-mobile-reborn
+        if: ${{ !github.event.release.prerelease }}
+        run: node -e 'require("node:assert").equal(require("./package.json").version, require("./node-release.json").version)'
       - run: corepack enable
       - run: yarn install --immutable
       - run: yarn lint

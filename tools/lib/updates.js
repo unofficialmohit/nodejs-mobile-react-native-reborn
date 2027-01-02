@@ -38,30 +38,21 @@ function requireStableVersion(version) {
 }
 
 /**
- * Adds a line to the section of the next version. That section already exists if
- * there are changes that were not released yet.
+ * Adds a line to the changes that were not released yet. With a version, they become
+ * the section of that version.
  */
-function updateChangelog(changelog, current, isBreaking, line) {
-  const [, newest] = changelog.match(/^## (\d+\.\d+\.\d+)$/m);
-  const start = changelog.indexOf(`## ${newest}\n`);
-  if (compareVersions(newest, current) > 0) {
-    const next = changelog.indexOf('\n## ', start);
-    const end = next === -1 ? changelog.length : next;
-    const section = changelog.slice(0, end).trimEnd();
-    return {
-      version: newest,
-      changelog: `${section}\n${line}\n${changelog.slice(end)}`,
-    };
+function updateChangelog(changelog, line, version) {
+  const unreleased = '## Unreleased\n';
+  const title = version ? `## ${version}\n` : unreleased;
+  const start = changelog.search(/^## /m);
+  const before = changelog.slice(0, start);
+  if (!changelog.startsWith(unreleased, start)) {
+    return `${before}${title}\n${line}\n\n${changelog.slice(start)}`;
   }
-  const [major, minor, patch] = current.split('.').map(Number);
-  let version = `${major}.${minor}.${patch + 1}`;
-  if (isBreaking) {
-    version = major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`;
-  }
-  return {
-    version,
-    changelog: `${changelog.slice(0, start)}## ${version}\n\n${line}\n\n${changelog.slice(start)}`,
-  };
+  const next = changelog.indexOf('\n## ', start);
+  const end = next === -1 ? changelog.length : next;
+  const changes = changelog.slice(start + unreleased.length, end).trimEnd();
+  return `${before}${title}${changes}\n${line}\n${changelog.slice(end)}`;
 }
 
 /**
@@ -70,7 +61,8 @@ function updateChangelog(changelog, current, isBreaking, line) {
  *
  * `plan` gets the version, if there is one, and resolves with the `release` to update
  * to, or with the `reason` why there is nothing to do. `update` changes the files and
- * resolves with the new `version` of this package and the `message` for the commit.
+ * resolves with the `message` for the commit, and with the new `version` of this package
+ * if the update is to be published.
  */
 async function runTool({ plan, update }) {
   try {
@@ -87,7 +79,7 @@ async function runTool({ plan, update }) {
     }
     console.log(`update=true\nrelease=${release}`);
     if (!values.check) {
-      const { version, message } = await update(release);
+      const { version = '', message } = await update(release);
       console.log(`version=${version}\nmessage=${message}`);
     }
   } catch (error) {

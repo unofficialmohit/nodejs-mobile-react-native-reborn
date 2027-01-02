@@ -19,27 +19,28 @@ it('refuses pre-releases', () => {
 });
 
 describe('updateChangelog', () => {
-  const CHANGELOG = '# Changelog\n\n## 0.2.0\n\n- B\n\n## 0.1.2\n\n- A\n';
+  const RELEASED = '# Changelog\n\n## 1.5.0\n\n- A\n';
 
-  it('starts a new section after a release', () => {
-    expect(updateChangelog(CHANGELOG, '0.2.0', false, '- C')).toEqual({
-      version: '0.2.1',
-      changelog:
-        '# Changelog\n\n## 0.2.1\n\n- C\n\n## 0.2.0\n\n- B\n\n## 0.1.2\n\n- A\n',
-    });
+  it('collects changes until there is a version for them', () => {
+    const one = updateChangelog(RELEASED, '- B');
+    expect(one).toBe(
+      '# Changelog\n\n## Unreleased\n\n- B\n\n## 1.5.0\n\n- A\n'
+    );
+    const two = updateChangelog(one, '- C');
+    expect(two).toBe(
+      '# Changelog\n\n## Unreleased\n\n- B\n- C\n\n## 1.5.0\n\n- A\n'
+    );
+    expect(updateChangelog(two, '- D', '1.5.1')).toBe(
+      '# Changelog\n\n## 1.5.1\n\n- B\n- C\n- D\n\n## 1.5.0\n\n- A\n'
+    );
   });
 
-  it('adds to the section of changes that were not released yet', () => {
-    expect(updateChangelog(CHANGELOG, '0.1.2', true, '- C')).toEqual({
-      version: '0.2.0',
-      changelog: '# Changelog\n\n## 0.2.0\n\n- B\n- C\n\n## 0.1.2\n\n- A\n',
-    });
-  });
-
-  it('shows in the version that an update is breaking', () => {
-    const versionAfter = (current) =>
-      updateChangelog(`## ${current}\n`, current, true, '- C').version;
-    expect(versionAfter('0.2.3')).toBe('0.3.0');
-    expect(versionAfter('1.2.3')).toBe('2.0.0');
+  it('starts a section for a version without other changes', () => {
+    expect(updateChangelog(RELEASED, '- B', '1.5.1')).toBe(
+      '# Changelog\n\n## 1.5.1\n\n- B\n\n## 1.5.0\n\n- A\n'
+    );
+    expect(updateChangelog('## Unreleased\n\n- A\n', '- B', '1.5.0')).toBe(
+      '## 1.5.0\n\n- A\n- B\n'
+    );
   });
 });

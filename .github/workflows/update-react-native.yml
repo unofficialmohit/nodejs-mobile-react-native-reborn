@@ -1,4 +1,5 @@
-# Tests this package with every new release of React Native. update.yml has the steps.
+# Tests this package with every new release of React Native. Apps bring their own, so this is not
+# published before the next version of nodejs-mobile-reborn. update.yml has the steps.
 name: Update React Native
 on:
   schedule:
@@ -13,7 +14,7 @@ on:
 permissions:
   contents: read
 
-# One update at a time. Each of them changes main and the version of this package.
+# One update at a time. Each of them changes main.
 concurrency:
   group: update
 

@@ -2,13 +2,14 @@
 
 /**
  * Moves the development of this package to another release of React Native: changes
- * the dependencies here and in the example app, yarn.lock, the changelog and the
- * version. Apps are not affected, they bring their own React Native.
+ * the dependencies here and in the example app, yarn.lock and the changelog. Apps are
+ * not affected, they bring their own React Native. So this waits for the next version
+ * of nodejs-mobile-reborn, because this package has no versions of its own.
  *
  * Usage: node tools/update-react-native.js [version]           default: the newest one
  *        node tools/update-react-native.js --check [version]   only tells what it would do
  *
- * .github/workflows/update.yml runs this, tests the result and publishes it.
+ * .github/workflows/update.yml runs this, tests the result and puts it on main.
  */
 const { execFileSync } = require('node:child_process');
 
@@ -79,35 +80,23 @@ async function update(release) {
   const template = await getJson(
     `${TEMPLATE}/${major}.${minor}-stable/template/package.json`
   );
-  const oldVersion = JSON.parse(read('package.json')).version;
-  const { version, changelog } = updateChangelog(
-    read('CHANGELOG.md'),
-    oldVersion,
-    false,
-    `- Tested with React Native ${release}`
-  );
-  write('CHANGELOG.md', changelog);
   write(
-    'package.json',
-    updateDependencies(read('package.json'), release, template).replace(
-      `"version": "${oldVersion}"`,
-      `"version": "${version}"`
+    'CHANGELOG.md',
+    updateChangelog(
+      read('CHANGELOG.md'),
+      `- Tested with React Native ${release}`
     )
   );
-  write(
-    'example/package.json',
-    updateDependencies(read('example/package.json'), release, template)
-  );
+  for (const file of ['package.json', 'example/package.json']) {
+    write(file, updateDependencies(read(file), release, template));
+  }
   // Only changes yarn.lock. Nothing that was downloaded runs here.
   execFileSync(
     'yarn',
     ['install', '--no-immutable', '--mode=update-lockfile'],
     { cwd: ROOT, stdio: ['ignore', process.stderr, 'inherit'] }
   );
-  return {
-    version,
-    message: `Version ${version}, tested with React Native ${release}`,
-  };
+  return { message: `Test with React Native ${release}` };
 }
 
 if (require.main === module) {

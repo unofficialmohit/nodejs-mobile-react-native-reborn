@@ -1,6 +1,13 @@
 # Changelog
 
-This project follows [Semantic Versioning](https://semver.org).
+From 1.5.0 on, this package has the same version as the
+[nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn) inside it. The
+[changelog on the website](https://nodejs-mobile-reborn.github.io/docs/changelog) shows the changes of both.
+
+## Unreleased
+
+- **The version goes from 0.4.0 to 1.5.0**, because this package now always has the same version as the
+  nodejs-mobile-reborn inside it, also after a patch. Nothing that you use in 0.4.0 was removed or works differently
 
 ## 0.4.0
 

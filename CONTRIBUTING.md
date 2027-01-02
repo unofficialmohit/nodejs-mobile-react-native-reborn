@@ -54,8 +54,9 @@ npx react-native spm deinit && pod install   # switch back before you commit
 
 ## Updating Node.js
 
-Node.js comes from [nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn), and updates are
-automatic. Every hour, the workflow `Update Node.js` looks for a new release of it. If there is one, the workflow
+Node.js comes from [nodejs-mobile-reborn](https://github.com/unofficialmohit/nodejs-mobile-reborn). This package always
+has the same version as the library in it, and updates are automatic, also for a patch. Every hour, the workflow
+`Update Node.js` looks for a new release. If there is one, the workflow
 
 1. changes `node-release.json`, the documentation, the changelog and the version, on a branch named
    `update-node/<version>`
@@ -71,12 +72,10 @@ To start it at once or for another version, open **Actions > Update Node.js > Ru
 computer:
 
 ```sh
-node tools/update-node.js         # or with a version, such as 1.0.2
+node tools/update-node.js         # or with a version, such as 1.5.1
 ```
 
-An update with a new major version of Node.js raises the minor version of this package, and the major version from 1.0.0
-on. Other updates raise the last number. If the changelog already has a section for a version that was not released, the
-update becomes part of it.
+In the changelog, the section `Unreleased` becomes the section of the new version.
 
 If the library needs a newer iOS, the update fails, because apps have to be changed for it. Change the minimum version in
 the podspec, `Package.swift`, the example app and the documentation yourself, and close the issue.
@@ -88,11 +87,11 @@ If only the last step failed, `main` already has the update. Create the release 
 
 The workflow `Update React Native` does the same for new releases of React Native. Every hour, it looks for a newer
 version with the tag `latest` on npm. It changes the development dependencies, the example app and `yarn.lock`, runs the
-same tests, and publishes the result with the last number of the version raised by one. The versions of `react` and the
-command line tools come from the [template](https://github.com/react-native-community/template) for new apps.
+same tests, and moves `main` to the result. The versions of `react` and the command line tools come from the
+[template](https://github.com/react-native-community/template) for new apps.
 
 Apps are not affected by the version that is used here. What they can use is in `peerDependencies`, and updates do not
-change that.
+change that. So nothing is published for it alone. The changelog names the tested version in the next release.
 
 An update starts about a day after the release, because Yarn refuses newer packages. Pre-releases are ignored. A new
 version of React Native sometimes needs changes in the example app, such as another version of Gradle. Then the tests
@@ -105,15 +104,12 @@ yarn
 
 ## Releasing
 
-1. Describe the changes in `CHANGELOG.md` and commit them.
-2. Raise the version. This creates a commit and a tag:
+This package has no versions of its own. To release a change:
 
-   ```sh
-   npm version patch # or minor, major
-   git push --follow-tags
-   ```
+1. Describe it in `CHANGELOG.md`, in a section `## Unreleased` at the top, and push it to `main`.
+2. Release a new version of nodejs-mobile-reborn, as its
+   [documentation](https://github.com/unofficialmohit/nodejs-mobile-reborn/blob/main/docs/updates-and-releases.md#releasing-a-change-of-your-own)
+   explains. That also works if nothing has changed there.
 
-3. Create a release for the new tag on GitHub.
-
-The `Publish` workflow then runs the checks and publishes the package to npm, including the current `README.md`. Releases
-that are marked as a pre-release are published with the tag `next`.
+Within an hour after that, `Update Node.js` tests this package with it, and publishes both changes with the same version.
+The `Publish` workflow refuses a version that differs from the one in `node-release.json`.
